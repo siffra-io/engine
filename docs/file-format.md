@@ -72,6 +72,10 @@ One codec in 1.0, deflate. A new codec later is itself a must-understand change:
 
 ![Lab run · 10 Enron corpus workbooks + 3 repo fixtures, no formatting](file-format-sizes.png)
 
+The Enron workbooks come from the Enron spreadsheet corpus (Hermans and
+Murphy-Hill, 2015), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/),
+from <https://figshare.com/articles/dataset/Enron_s_Spreadsheets_and_Related_Emails_A_Dataset_and_Analysis/1221767>.
+
 The saving comes mostly from storing a filled-down formula once: outages has 175,568 formulas but only 186 different ones. A workbook where nearly every formula is different (notification) shrinks only 1.3×. The test workbooks have no formatting; looks add one more column of numbers per cell, which compresses the same way.
 
 Across all 13, the other designs came to 16.2 MB for the zip of JSON and 21.7 MB for SQLite, against 1.3 MB for chunks.

@@ -147,5 +147,3 @@ engine can say which functions are built.
 The Enron corpus (Hermans and Murphy-Hill, 2015; CC BY 4.0): 15,929 files,
 `spreadsheets.7z` from
 https://figshare.com/articles/dataset/Enron_s_Spreadsheets_and_Related_Emails_A_Dataset_and_Analysis/1221767.
-A spread of 13 workbooks is on the project mount in
-`engine-perf/excel-corpus/raw/`.
