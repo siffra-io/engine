@@ -84,7 +84,11 @@ export async function createSheet(source: BufferSource | WebAssembly.Module, hos
     operations: [
       { op: 'add_block' },
       { op: 'rename_block', block: draft, name: 'Sheet' },
-      { op: 'set_property', at: { root: { block: draft }, path: [{ key: 'data' }] }, slot: { value: { kind: 'emptyGrid' } } },
+      {
+        op: 'set_property',
+        at: { root: { block: draft }, path: [{ key: 'data' }] },
+        slot: { value: { kind: 'emptyGrid' } },
+      },
     ],
   });
   if (made.kind !== 'apply' || !made.result.ok) throw new Error('The engine could not make the sheet.');
@@ -92,7 +96,8 @@ export async function createSheet(source: BufferSource | WebAssembly.Module, hos
   if (block === undefined) throw new Error('The engine made no block.');
   const at = (ref: string): Address => ({ root: { block }, path: [{ key: 'data' }, { cell: cellOf(ref) }] });
   const finish = (reply: Reply): void => {
-    if (reply.kind === 'apply' && !reply.result.ok) throw new Error(`The engine refused: ${reply.result.refused.error}`);
+    if (reply.kind === 'apply' && !reply.result.ok)
+      throw new Error(`The engine refused: ${reply.result.refused.error}`);
     // A long recalculation runs in slices only when a budget is set; run any to the end.
     let done = reply.kind !== 'apply' || !reply.result.ok || reply.result.value.changed.done;
     while (!done) {
