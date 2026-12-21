@@ -1,5 +1,9 @@
 # Siffra engine
 
+[![check](https://github.com/siffra-io/engine/actions/workflows/check.yml/badge.svg)](https://github.com/siffra-io/engine/actions/workflows/check.yml)
+[![npm](https://img.shields.io/npm/v/@siffralabs/engine)](https://www.npmjs.com/package/@siffralabs/engine)
+[![licence](https://img.shields.io/badge/licence-Apache%202.0-blue)](LICENSE)
+
 The document and calculation engine behind [Siffra](https://siffra.io), a
 spreadsheet canvas: blocks of cells, tables and notes placed freely on a
 board. It is written in Rust and runs natively or as WebAssembly in a
