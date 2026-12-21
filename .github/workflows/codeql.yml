@@ -1,5 +1,8 @@
 name: codeql
 
+# Code scanning needs the repository to be public (private repositories need
+# GitHub Advanced Security), so this does nothing while it is private.
+
 on:
   push:
     branches: [main]
@@ -8,11 +11,13 @@ on:
     - cron: '23 4 * * 1'
 
 permissions:
+  actions: read
   contents: read
   security-events: write
 
 jobs:
   analyze:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
