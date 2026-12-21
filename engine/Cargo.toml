@@ -32,7 +32,7 @@ regex-syntax = "0.8"
 unicase = "2.10.0"
 unicode-segmentation = "1.13.3"
 # R193: deflate for the workbook file's chunks (pure Rust, no C).
-miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
 
 # R71: the slice benchmark. Manual and local only (`cargo bench --features bench --bench slices`); it is
 # never built or run by `cargo test` or CI.

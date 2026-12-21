@@ -13,7 +13,7 @@ name = "grid-import"
 path = "src/bin/grid-import.rs"
 
 [dependencies]
-calamine = "0.39.0"
+calamine = "0.40.0"
 # The same zip calamine reads with: for Excel tables, which calamine
 # only gives with all their cells.
 zip = { version = "9.0", default-features = false, features = ["deflate"] }
