@@ -1,0 +1,26 @@
+recalc_volatile request #35
+WithContext {
+    context: RecalcContext {
+        utc_millis: -1.0,
+        offset_minutes: -720,
+        seed: 81985529216486895,
+    },
+    request: RecalcVolatile,
+}
+
+recalc_volatile answer #35
+RecalcVolatile(
+    Ok(
+        Changed {
+            blocks: {},
+            cells: [],
+            properties: {},
+            sheets: {},
+            comments: {},
+            settings: false,
+            named_styles: false,
+            done: true,
+            held: None,
+        },
+    ),
+)

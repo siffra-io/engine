@@ -1,0 +1,392 @@
+ask request #14
+Ask(
+    [
+        CellInfo(
+            Address {
+                root: Block(
+                    BlockId(
+                        6,
+                    ),
+                ),
+                path: [
+                    Key(
+                        KeyId(
+                            4294967295,
+                        ),
+                    ),
+                    Cell(
+                        0,
+                        0,
+                    ),
+                ],
+            },
+        ),
+        CellInfo(
+            Address {
+                root: Block(
+                    BlockId(
+                        6,
+                    ),
+                ),
+                path: [
+                    Key(
+                        KeyId(
+                            4294967295,
+                        ),
+                    ),
+                    Cell(
+                        0,
+                        2,
+                    ),
+                ],
+            },
+        ),
+        CellInfo(
+            Address {
+                root: Block(
+                    BlockId(
+                        5,
+                    ),
+                ),
+                path: [
+                    Key(
+                        KeyId(
+                            4294967295,
+                        ),
+                    ),
+                    Field(
+                        FieldId(
+                            2,
+                        ),
+                        0,
+                    ),
+                ],
+            },
+        ),
+    ],
+)
+
+ask answer #14
+Ask(
+    [
+        (
+            CellInfo,
+            Ok(
+                CellInfo(
+                    CellInfo {
+                        formula: Some(
+                            "=SUMM(C2)",
+                        ),
+                        references: [
+                            Spanned {
+                                start: 6,
+                                end: 8,
+                                status: 0,
+                                shape: Some(
+                                    (
+                                        Address {
+                                            root: Block(
+                                                BlockId(
+                                                    6,
+                                                ),
+                                            ),
+                                            path: [
+                                                Key(
+                                                    "data",
+                                                ),
+                                                Cell(
+                                                    1,
+                                                    2,
+                                                ),
+                                            ],
+                                        },
+                                        None,
+                                    ),
+                                ),
+                                pieces: [],
+                            },
+                        ],
+                        error: Some(
+                            ErrorDetail {
+                                kind: Name,
+                                origin: Some(
+                                    Address {
+                                        root: Block(
+                                            BlockId(
+                                                6,
+                                            ),
+                                        ),
+                                        path: [
+                                            Key(
+                                                "data",
+                                            ),
+                                            Cell(
+                                                0,
+                                                0,
+                                            ),
+                                        ],
+                                    },
+                                ),
+                                addresses: [],
+                                names: [],
+                                reason: Some(
+                                    Reason {
+                                        code: "unknown_name",
+                                        function: None,
+                                        argument: 0,
+                                        values: [
+                                            Text(
+                                                "SUMM",
+                                            ),
+                                        ],
+                                        received: None,
+                                    },
+                                ),
+                                trace: [
+                                    Address {
+                                        root: Block(
+                                            BlockId(
+                                                6,
+                                            ),
+                                        ),
+                                        path: [
+                                            Key(
+                                                "data",
+                                            ),
+                                            Cell(
+                                                0,
+                                                0,
+                                            ),
+                                        ],
+                                    },
+                                ],
+                                cut: false,
+                            },
+                        ),
+                        spill: None,
+                        flags: 16,
+                        validation: None,
+                    },
+                ),
+            ),
+        ),
+        (
+            CellInfo,
+            Ok(
+                CellInfo(
+                    CellInfo {
+                        formula: Some(
+                            "=B1+1",
+                        ),
+                        references: [
+                            Spanned {
+                                start: 1,
+                                end: 3,
+                                status: 0,
+                                shape: Some(
+                                    (
+                                        Address {
+                                            root: Block(
+                                                BlockId(
+                                                    6,
+                                                ),
+                                            ),
+                                            path: [
+                                                Key(
+                                                    "data",
+                                                ),
+                                                Cell(
+                                                    0,
+                                                    1,
+                                                ),
+                                            ],
+                                        },
+                                        None,
+                                    ),
+                                ),
+                                pieces: [],
+                            },
+                        ],
+                        error: Some(
+                            ErrorDetail {
+                                kind: Name,
+                                origin: Some(
+                                    Address {
+                                        root: Block(
+                                            BlockId(
+                                                6,
+                                            ),
+                                        ),
+                                        path: [
+                                            Key(
+                                                "data",
+                                            ),
+                                            Cell(
+                                                0,
+                                                0,
+                                            ),
+                                        ],
+                                    },
+                                ),
+                                addresses: [],
+                                names: [],
+                                reason: Some(
+                                    Reason {
+                                        code: "unknown_name",
+                                        function: None,
+                                        argument: 0,
+                                        values: [
+                                            Text(
+                                                "SUMM",
+                                            ),
+                                        ],
+                                        received: None,
+                                    },
+                                ),
+                                trace: [
+                                    Address {
+                                        root: Block(
+                                            BlockId(
+                                                6,
+                                            ),
+                                        ),
+                                        path: [
+                                            Key(
+                                                "data",
+                                            ),
+                                            Cell(
+                                                0,
+                                                2,
+                                            ),
+                                        ],
+                                    },
+                                    Address {
+                                        root: Block(
+                                            BlockId(
+                                                6,
+                                            ),
+                                        ),
+                                        path: [
+                                            Key(
+                                                "data",
+                                            ),
+                                            Cell(
+                                                0,
+                                                1,
+                                            ),
+                                        ],
+                                    },
+                                    Address {
+                                        root: Block(
+                                            BlockId(
+                                                6,
+                                            ),
+                                        ),
+                                        path: [
+                                            Key(
+                                                "data",
+                                            ),
+                                            Cell(
+                                                0,
+                                                0,
+                                            ),
+                                        ],
+                                    },
+                                ],
+                                cut: false,
+                            },
+                        ),
+                        spill: None,
+                        flags: 16,
+                        validation: None,
+                    },
+                ),
+            ),
+        ),
+        (
+            CellInfo,
+            Ok(
+                CellInfo(
+                    CellInfo {
+                        formula: Some(
+                            "=#REF!",
+                        ),
+                        references: [
+                            Spanned {
+                                start: 1,
+                                end: 6,
+                                status: 1,
+                                shape: None,
+                                pieces: [],
+                            },
+                        ],
+                        error: Some(
+                            ErrorDetail {
+                                kind: Ref,
+                                origin: Some(
+                                    Address {
+                                        root: Block(
+                                            BlockId(
+                                                5,
+                                            ),
+                                        ),
+                                        path: [
+                                            Key(
+                                                "data",
+                                            ),
+                                            Field(
+                                                FieldId(
+                                                    2,
+                                                ),
+                                                0,
+                                            ),
+                                        ],
+                                    },
+                                ),
+                                addresses: [],
+                                names: [],
+                                reason: Some(
+                                    Reason {
+                                        code: "a1_in_table",
+                                        function: None,
+                                        argument: 0,
+                                        values: [
+                                            Text(
+                                                "A1",
+                                            ),
+                                        ],
+                                        received: None,
+                                    },
+                                ),
+                                trace: [
+                                    Address {
+                                        root: Block(
+                                            BlockId(
+                                                5,
+                                            ),
+                                        ),
+                                        path: [
+                                            Key(
+                                                "data",
+                                            ),
+                                            Field(
+                                                FieldId(
+                                                    2,
+                                                ),
+                                                0,
+                                            ),
+                                        ],
+                                    },
+                                ],
+                                cut: false,
+                            },
+                        ),
+                        spill: None,
+                        flags: 16,
+                        validation: None,
+                    },
+                ),
+            ),
+        ),
+    ],
+)

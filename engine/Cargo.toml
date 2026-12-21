@@ -1,0 +1,113 @@
+[package]
+name = "siffra-engine"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Siffra's document and calculation engine: blocks, formulas, recalculation and the .grid file."
+license = "Apache-2.0"
+repository = "https://github.com/siffra-io/engine"
+readme = "README.md"
+keywords = ["spreadsheet", "formula", "calculation", "wasm"]
+categories = ["wasm", "data-structures"]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# R132: thread-safe sharing is a build switch. Off (the browser build), values
+# are shared with single-thread pointers; on (the desktop Pro build), with
+# thread-safe ones.
+thread-safe = []
+# The benchmarks' own entry points (`*_for_bench`). Off everywhere else, so
+# the only public changes are the commands (P4).
+bench = []
+
+# P5: no path dependency on today's engine or the app. `tests/p5_clean_room.rs`
+# checks this file.
+[dependencies]
+# Use the regex crate's matching backend directly to reuse the parsed HIR and
+# account for the compiled matcher before searching. Keep Unicode and lazy DFA.
+regex-automata = { version = "0.4", default-features = false, features = ["std", "unicode", "meta", "perf-inline", "hybrid"] }
+regex-syntax = "0.8"
+unicase = "2.10.0"
+unicode-segmentation = "1.13.3"
+# R193: deflate for the workbook file's chunks (pure Rust, no C).
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+
+# R71: the slice benchmark. Manual and local only (`cargo bench --features bench --bench slices`); it is
+# never built or run by `cargo test` or CI.
+[[bench]]
+name = "slices"
+harness = false
+test = false
+required-features = ["bench"]
+
+# Step 6: running totals. Manual and local only (`cargo bench --features bench --bench recalc`).
+[[bench]]
+name = "recalc"
+harness = false
+test = false
+required-features = ["bench"]
+
+# Step 7: answering a 1,000 × 20 window. Manual and local only
+# (`cargo bench --features bench --bench window`).
+[[bench]]
+name = "window"
+harness = false
+test = false
+required-features = ["bench"]
+
+# The scaling runner: every action at 100, 1,000 and 10,000 formulas, on the
+# synthetic sheets and the converted Excel fixtures. Manual and local only
+# (`cargo bench --features bench --bench scaling`).
+[[bench]]
+name = "scaling"
+harness = false
+test = false
+required-features = ["bench"]
+
+# Lookups over large ranges. Manual and local only
+# (`cargo bench --features bench --bench lookup`).
+[[bench]]
+name = "lookup"
+harness = false
+test = false
+required-features = ["bench"]
+
+# R186: a recalculation in 4 ms slices against the same run whole.
+# Manual and local only (`cargo bench --features bench --bench sliced`).
+[[bench]]
+name = "sliced"
+harness = false
+test = false
+required-features = ["bench"]
+
+# R185: LAMBDA calls, MAP and deep self-calls on the engine's own stack.
+# Manual and local only (`cargo bench --features bench --bench lambda`).
+[[bench]]
+name = "lambda"
+harness = false
+test = false
+required-features = ["bench"]
+
+# R192–R199: file sizes and save/open times on the fixtures and the corpus.
+# Manual and local only (`cargo bench --features bench --bench file`).
+[[bench]]
+name = "file"
+harness = false
+test = false
+required-features = ["bench"]
+
+# Overwriting every element of a large Array or List.
+# Manual and local only (`cargo bench --features bench --bench overwrite`).
+[[bench]]
+name = "overwrite"
+harness = false
+test = false
+required-features = ["bench"]
+
+# Every `unsafe` block says why it is sound, and every `unsafe fn` says what
+# its caller must hold.
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+missing_safety_doc = "deny"

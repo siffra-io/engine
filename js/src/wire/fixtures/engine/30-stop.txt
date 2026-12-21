@@ -1,0 +1,19 @@
+stop request #30
+Stop
+
+stop answer #30
+Stop(
+    Ok(
+        Changed {
+            blocks: {},
+            cells: [],
+            properties: {},
+            sheets: {},
+            comments: {},
+            settings: false,
+            named_styles: false,
+            done: true,
+            held: None,
+        },
+    ),
+)

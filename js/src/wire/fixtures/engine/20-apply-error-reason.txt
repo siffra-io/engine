@@ -1,0 +1,164 @@
+apply request #20
+Apply(
+    Transaction {
+        operations: [
+            SetFormula {
+                at: Address {
+                    root: Block(
+                        BlockId(
+                            0,
+                        ),
+                    ),
+                    path: [
+                        Key(
+                            "data",
+                        ),
+                        Cell(
+                            8,
+                            0,
+                        ),
+                    ],
+                },
+                text: "=NOSUCH(1)",
+            },
+        ],
+    },
+)
+
+apply answer #20
+Apply(
+    Ok(
+        Changes {
+            changed: Changed {
+                blocks: {
+                    BlockId(
+                        0,
+                    ),
+                },
+                cells: [
+                    (
+                        Address {
+                            root: Block(
+                                BlockId(
+                                    0,
+                                ),
+                            ),
+                            path: [
+                                Key(
+                                    "data",
+                                ),
+                            ],
+                        },
+                        Rect {
+                            rows: (
+                                8,
+                                8,
+                            ),
+                            columns: (
+                                0,
+                                0,
+                            ),
+                        },
+                    ),
+                ],
+                properties: {},
+                sheets: {},
+                comments: {},
+                settings: false,
+                named_styles: false,
+                done: true,
+                held: None,
+            },
+            record: [
+                1,
+                1,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                2,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                3,
+                8,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                11,
+                6,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                78,
+                79,
+                83,
+                85,
+                67,
+                72,
+                1,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                240,
+                63,
+                0,
+                0,
+                30,
+                213,
+                31,
+                27,
+                235,
+                12,
+                72,
+                143,
+            ],
+            made: [],
+        },
+    ),
+)

@@ -1,0 +1,157 @@
+ask request #40
+Ask(
+    [
+        Outline,
+    ],
+)
+
+ask answer #40
+Ask(
+    [
+        (
+            Outline,
+            Ok(
+                Outline(
+                    Outline {
+                        blocks: [
+                            OutlineBlock {
+                                id: BlockId(
+                                    0,
+                                ),
+                                name: Some(
+                                    "Costs",
+                                ),
+                                layout: Empty,
+                                data: 0,
+                                rows: 0,
+                                columns: 0,
+                                fields: [],
+                                properties: [],
+                                filters: [],
+                                hidden: [],
+                                row_sizes: [],
+                                column_sizes: [],
+                                locked: false,
+                                row_styles: [],
+                                column_styles: [],
+                            },
+                            OutlineBlock {
+                                id: BlockId(
+                                    1,
+                                ),
+                                name: Some(
+                                    "Totals",
+                                ),
+                                layout: Empty,
+                                data: 0,
+                                rows: 0,
+                                columns: 0,
+                                fields: [],
+                                properties: [],
+                                filters: [],
+                                hidden: [],
+                                row_sizes: [],
+                                column_sizes: [],
+                                locked: false,
+                                row_styles: [],
+                                column_styles: [],
+                            },
+                            OutlineBlock {
+                                id: BlockId(
+                                    2,
+                                ),
+                                name: Some(
+                                    "Costs 2",
+                                ),
+                                layout: Empty,
+                                data: 0,
+                                rows: 0,
+                                columns: 0,
+                                fields: [],
+                                properties: [],
+                                filters: [],
+                                hidden: [],
+                                row_sizes: [],
+                                column_sizes: [],
+                                locked: false,
+                                row_styles: [],
+                                column_styles: [],
+                            },
+                            OutlineBlock {
+                                id: BlockId(
+                                    3,
+                                ),
+                                name: Some(
+                                    "Totals 2",
+                                ),
+                                layout: Empty,
+                                data: 0,
+                                rows: 0,
+                                columns: 0,
+                                fields: [],
+                                properties: [],
+                                filters: [],
+                                hidden: [],
+                                row_sizes: [],
+                                column_sizes: [],
+                                locked: false,
+                                row_styles: [],
+                                column_styles: [],
+                            },
+                            OutlineBlock {
+                                id: BlockId(
+                                    4,
+                                ),
+                                name: None,
+                                layout: Empty,
+                                data: 1,
+                                rows: 5,
+                                columns: 3,
+                                fields: [],
+                                properties: [],
+                                filters: [],
+                                hidden: [],
+                                row_sizes: [],
+                                column_sizes: [],
+                                locked: false,
+                                row_styles: [],
+                                column_styles: [],
+                            },
+                        ],
+                        names: [],
+                        sheets: [
+                            OutlineSheet {
+                                id: SheetId(
+                                    1,
+                                ),
+                                name: "Tabs",
+                                hidden: true,
+                                color: Some(
+                                    "tab-blue",
+                                ),
+                                locked: false,
+                            },
+                            OutlineSheet {
+                                id: SheetId(
+                                    0,
+                                ),
+                                name: "Plan",
+                                hidden: false,
+                                color: None,
+                                locked: false,
+                            },
+                        ],
+                        styles: [],
+                        validations: [],
+                        comments: [],
+                        settings: Object {
+                            entries: [],
+                            depth: 1,
+                        },
+                        named_styles: [],
+                    },
+                ),
+            ),
+        ),
+    ],
+)

@@ -1,0 +1,72 @@
+ask request #25
+Ask(
+    [
+        CellInfo(
+            Address {
+                root: Block(
+                    BlockId(
+                        0,
+                    ),
+                ),
+                path: [
+                    Key(
+                        KeyId(
+                            4294967295,
+                        ),
+                    ),
+                    Cell(
+                        8,
+                        2,
+                    ),
+                ],
+            },
+        ),
+    ],
+)
+
+ask answer #25
+Ask(
+    [
+        (
+            CellInfo,
+            Ok(
+                CellInfo(
+                    CellInfo {
+                        formula: Some(
+                            "=this.pace*2",
+                        ),
+                        references: [
+                            Spanned {
+                                start: 1,
+                                end: 10,
+                                status: 0,
+                                shape: Some(
+                                    (
+                                        Address {
+                                            root: Block(
+                                                BlockId(
+                                                    0,
+                                                ),
+                                            ),
+                                            path: [
+                                                Key(
+                                                    "pace",
+                                                ),
+                                            ],
+                                        },
+                                        None,
+                                    ),
+                                ),
+                                pieces: [],
+                            },
+                        ],
+                        error: None,
+                        spill: None,
+                        flags: 16,
+                        validation: None,
+                    },
+                ),
+            ),
+        ),
+    ],
+)

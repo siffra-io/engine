@@ -1,0 +1,715 @@
+ask request #2
+Ask(
+    [
+        Outline,
+        Window(
+            WindowAsk {
+                block: BlockId(
+                    0,
+                ),
+                rows: (
+                    0,
+                    5,
+                ),
+                columns: (
+                    0,
+                    1,
+                ),
+                lanes: 7,
+            },
+        ),
+        CellInfo(
+            Address {
+                root: Block(
+                    BlockId(
+                        0,
+                    ),
+                ),
+                path: [
+                    Key(
+                        KeyId(
+                            4294967295,
+                        ),
+                    ),
+                    Cell(
+                        2,
+                        0,
+                    ),
+                ],
+            },
+        ),
+        CellInfo(
+            Address {
+                root: Block(
+                    BlockId(
+                        0,
+                    ),
+                ),
+                path: [
+                    Key(
+                        KeyId(
+                            4294967295,
+                        ),
+                    ),
+                    Cell(
+                        3,
+                        0,
+                    ),
+                ],
+            },
+        ),
+        Resolve {
+            text: "Sales!A1:A2",
+            at: Address {
+                root: Block(
+                    BlockId(
+                        0,
+                    ),
+                ),
+                path: [
+                    Key(
+                        KeyId(
+                            4294967295,
+                        ),
+                    ),
+                    Cell(
+                        0,
+                        1,
+                    ),
+                ],
+            },
+        },
+        Evaluate {
+            text: "=A1+1",
+            at: Address {
+                root: Block(
+                    BlockId(
+                        0,
+                    ),
+                ),
+                path: [
+                    Key(
+                        KeyId(
+                            4294967295,
+                        ),
+                    ),
+                    Cell(
+                        0,
+                        1,
+                    ),
+                ],
+            },
+            overrides: [],
+        },
+        Find(
+            FindAsk {
+                text: "hi",
+                options: 0,
+                within: None,
+            },
+        ),
+    ],
+)
+
+ask answer #2
+Ask(
+    [
+        (
+            Outline,
+            Ok(
+                Outline(
+                    Outline {
+                        blocks: [
+                            OutlineBlock {
+                                id: BlockId(
+                                    0,
+                                ),
+                                name: Some(
+                                    "Sales",
+                                ),
+                                layout: Object(
+                                    Object {
+                                        entries: [
+                                            (
+                                                "x",
+                                                Slot {
+                                                    input: Value(
+                                                        Literal(
+                                                            Number(
+                                                                80.0,
+                                                            ),
+                                                        ),
+                                                    ),
+                                                    style: None,
+                                                    validation: None,
+                                                },
+                                            ),
+                                            (
+                                                "y",
+                                                Slot {
+                                                    input: Value(
+                                                        Literal(
+                                                            Number(
+                                                                96.0,
+                                                            ),
+                                                        ),
+                                                    ),
+                                                    style: None,
+                                                    validation: None,
+                                                },
+                                            ),
+                                        ],
+                                        depth: 1,
+                                    },
+                                ),
+                                data: 1,
+                                rows: 4,
+                                columns: 1,
+                                fields: [],
+                                properties: [
+                                    "v0",
+                                    "v1",
+                                    "v2",
+                                    "v3",
+                                    "v4",
+                                    "v5",
+                                    "v6",
+                                    "v7",
+                                    "v8",
+                                    "v9",
+                                    "v10",
+                                    "v11",
+                                ],
+                                filters: [],
+                                hidden: [],
+                                row_sizes: [],
+                                column_sizes: [],
+                                locked: false,
+                                row_styles: [],
+                                column_styles: [],
+                            },
+                        ],
+                        names: [
+                            OutlineName {
+                                id: NameId(
+                                    0,
+                                ),
+                                name: "Price",
+                                reference: None,
+                            },
+                            OutlineName {
+                                id: NameId(
+                                    1,
+                                ),
+                                name: "First",
+                                reference: Some(
+                                    Ok(
+                                        Reference {
+                                            target: Address {
+                                                root: Block(
+                                                    BlockId(
+                                                        0,
+                                                    ),
+                                                ),
+                                                path: [
+                                                    Key(
+                                                        "data",
+                                                    ),
+                                                ],
+                                            },
+                                            range: Some(
+                                                Cells {
+                                                    rows: Lines(
+                                                        Absolute(
+                                                            0,
+                                                        ),
+                                                        Absolute(
+                                                            1,
+                                                        ),
+                                                    ),
+                                                    columns: Lines(
+                                                        Absolute(
+                                                            0,
+                                                        ),
+                                                        Absolute(
+                                                            0,
+                                                        ),
+                                                    ),
+                                                },
+                                            ),
+                                            deleted: false,
+                                        },
+                                    ),
+                                ),
+                            },
+                        ],
+                        sheets: [
+                            OutlineSheet {
+                                id: SheetId(
+                                    0,
+                                ),
+                                name: "Main",
+                                hidden: false,
+                                color: None,
+                                locked: false,
+                            },
+                        ],
+                        styles: [
+                            OutlineStyle {
+                                id: StyleId(
+                                    1,
+                                ),
+                                parts: [
+                                    None,
+                                    Some(
+                                        Object {
+                                            entries: [
+                                                (
+                                                    "color",
+                                                    Slot {
+                                                        input: Value(
+                                                            Literal(
+                                                                Text(
+                                                                    "red",
+                                                                ),
+                                                            ),
+                                                        ),
+                                                        style: None,
+                                                        validation: None,
+                                                    },
+                                                ),
+                                            ],
+                                            depth: 1,
+                                        },
+                                    ),
+                                    None,
+                                    None,
+                                    None,
+                                ],
+                                number_format: Some(
+                                    "#,##0.00",
+                                ),
+                                based_on: None,
+                            },
+                        ],
+                        validations: [
+                            (
+                                ValidationId(
+                                    1,
+                                ),
+                                Object {
+                                    entries: [
+                                        (
+                                            "allow",
+                                            Slot {
+                                                input: Value(
+                                                    Literal(
+                                                        Text(
+                                                            "whole",
+                                                        ),
+                                                    ),
+                                                ),
+                                                style: None,
+                                                validation: None,
+                                            },
+                                        ),
+                                        (
+                                            "op",
+                                            Slot {
+                                                input: Value(
+                                                    Literal(
+                                                        Text(
+                                                            "at_most",
+                                                        ),
+                                                    ),
+                                                ),
+                                                style: None,
+                                                validation: None,
+                                            },
+                                        ),
+                                        (
+                                            "value",
+                                            Slot {
+                                                input: Value(
+                                                    Literal(
+                                                        Number(
+                                                            1.0,
+                                                        ),
+                                                    ),
+                                                ),
+                                                style: None,
+                                                validation: None,
+                                            },
+                                        ),
+                                    ],
+                                    depth: 1,
+                                },
+                            ),
+                        ],
+                        comments: [
+                            (
+                                CommentId(
+                                    1,
+                                ),
+                                Ok(
+                                    Reference {
+                                        target: Address {
+                                            root: Block(
+                                                BlockId(
+                                                    0,
+                                                ),
+                                            ),
+                                            path: [
+                                                Key(
+                                                    "data",
+                                                ),
+                                                Cell(
+                                                    0,
+                                                    0,
+                                                ),
+                                            ],
+                                        },
+                                        range: None,
+                                        deleted: false,
+                                    },
+                                ),
+                                Object {
+                                    entries: [
+                                        (
+                                            "messages",
+                                            Slot {
+                                                input: Value(
+                                                    List(
+                                                        List {
+                                                            items: [
+                                                                Slot {
+                                                                    input: Value(
+                                                                        Object(
+                                                                            Object {
+                                                                                entries: [
+                                                                                    (
+                                                                                        "content",
+                                                                                        Slot {
+                                                                                            input: Value(
+                                                                                                Literal(
+                                                                                                    Text(
+                                                                                                        "check",
+                                                                                                    ),
+                                                                                                ),
+                                                                                            ),
+                                                                                            style: None,
+                                                                                            validation: None,
+                                                                                        },
+                                                                                    ),
+                                                                                    (
+                                                                                        "person",
+                                                                                        Slot {
+                                                                                            input: Value(
+                                                                                                Literal(
+                                                                                                    Text(
+                                                                                                        "siffra",
+                                                                                                    ),
+                                                                                                ),
+                                                                                            ),
+                                                                                            style: None,
+                                                                                            validation: None,
+                                                                                        },
+                                                                                    ),
+                                                                                    (
+                                                                                        "timestamp",
+                                                                                        Slot {
+                                                                                            input: Value(
+                                                                                                Literal(
+                                                                                                    Number(
+                                                                                                        0.0,
+                                                                                                    ),
+                                                                                                ),
+                                                                                            ),
+                                                                                            style: None,
+                                                                                            validation: None,
+                                                                                        },
+                                                                                    ),
+                                                                                ],
+                                                                                depth: 1,
+                                                                            },
+                                                                        ),
+                                                                    ),
+                                                                    style: None,
+                                                                    validation: None,
+                                                                },
+                                                            ],
+                                                            depth: 2,
+                                                        },
+                                                    ),
+                                                ),
+                                                style: None,
+                                                validation: None,
+                                            },
+                                        ),
+                                    ],
+                                    depth: 3,
+                                },
+                            ),
+                        ],
+                        settings: Object {
+                            entries: [],
+                            depth: 1,
+                        },
+                        named_styles: [],
+                    },
+                ),
+            ),
+        ),
+        (
+            Window,
+            Ok(
+                Window(
+                    Window {
+                        rows: 4,
+                        columns: 1,
+                        row_sizes: [],
+                        column_sizes: [],
+                        fields: [],
+                        positions: [
+                            0,
+                            2,
+                            4,
+                            6,
+                        ],
+                        values: [
+                            Number(
+                                2.0,
+                            ),
+                            Text(
+                                "hi",
+                            ),
+                            Number(
+                                6.0,
+                            ),
+                            Error(
+                                Div0,
+                            ),
+                        ],
+                        styles: Some(
+                            [
+                                1,
+                                0,
+                                0,
+                                0,
+                            ],
+                        ),
+                        flags: Some(
+                            [
+                                8,
+                                0,
+                                16,
+                                16,
+                            ],
+                        ),
+                        validations: Some(
+                            [
+                                0,
+                                0,
+                                0,
+                                0,
+                            ],
+                        ),
+                        reasons: [],
+                    },
+                ),
+            ),
+        ),
+        (
+            CellInfo,
+            Ok(
+                CellInfo(
+                    CellInfo {
+                        formula: Some(
+                            "=A1*3",
+                        ),
+                        references: [
+                            Spanned {
+                                start: 1,
+                                end: 3,
+                                status: 0,
+                                shape: Some(
+                                    (
+                                        Address {
+                                            root: Block(
+                                                BlockId(
+                                                    0,
+                                                ),
+                                            ),
+                                            path: [
+                                                Key(
+                                                    "data",
+                                                ),
+                                                Cell(
+                                                    0,
+                                                    0,
+                                                ),
+                                            ],
+                                        },
+                                        None,
+                                    ),
+                                ),
+                                pieces: [],
+                            },
+                        ],
+                        error: None,
+                        spill: None,
+                        flags: 16,
+                        validation: None,
+                    },
+                ),
+            ),
+        ),
+        (
+            CellInfo,
+            Ok(
+                CellInfo(
+                    CellInfo {
+                        formula: Some(
+                            "=1/0",
+                        ),
+                        references: [],
+                        error: Some(
+                            ErrorDetail {
+                                kind: Div0,
+                                origin: Some(
+                                    Address {
+                                        root: Block(
+                                            BlockId(
+                                                0,
+                                            ),
+                                        ),
+                                        path: [
+                                            Key(
+                                                "data",
+                                            ),
+                                            Cell(
+                                                3,
+                                                0,
+                                            ),
+                                        ],
+                                    },
+                                ),
+                                addresses: [],
+                                names: [],
+                                reason: None,
+                                trace: [
+                                    Address {
+                                        root: Block(
+                                            BlockId(
+                                                0,
+                                            ),
+                                        ),
+                                        path: [
+                                            Key(
+                                                "data",
+                                            ),
+                                            Cell(
+                                                3,
+                                                0,
+                                            ),
+                                        ],
+                                    },
+                                ],
+                                cut: false,
+                            },
+                        ),
+                        spill: None,
+                        flags: 16,
+                        validation: None,
+                    },
+                ),
+            ),
+        ),
+        (
+            Resolve,
+            Ok(
+                Resolve(
+                    Resolved {
+                        status: 0,
+                        points_at: 1,
+                        shape: Some(
+                            (
+                                Address {
+                                    root: Block(
+                                        BlockId(
+                                            0,
+                                        ),
+                                    ),
+                                    path: [
+                                        Key(
+                                            "data",
+                                        ),
+                                        Cell(
+                                            0,
+                                            0,
+                                        ),
+                                    ],
+                                },
+                                Some(
+                                    Cell(
+                                        1,
+                                        0,
+                                    ),
+                                ),
+                            ),
+                        ),
+                        pieces: [],
+                        rows: 2,
+                        columns: 1,
+                    },
+                ),
+            ),
+        ),
+        (
+            Evaluate,
+            Ok(
+                Evaluate(
+                    Evaluation {
+                        flags: 0,
+                        value: Literal(
+                            Number(
+                                3.0,
+                            ),
+                        ),
+                        overrides: [],
+                    },
+                ),
+            ),
+        ),
+        (
+            Find,
+            Ok(
+                Find(
+                    [
+                        Match {
+                            at: Address {
+                                root: Block(
+                                    BlockId(
+                                        0,
+                                    ),
+                                ),
+                                path: [
+                                    Key(
+                                        "data",
+                                    ),
+                                    Cell(
+                                        1,
+                                        0,
+                                    ),
+                                ],
+                            },
+                            text: "hi",
+                            start: 0,
+                            end: 2,
+                        },
+                    ],
+                ),
+            ),
+        ),
+    ],
+)

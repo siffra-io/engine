@@ -1,0 +1,15 @@
+[package]
+name = "wire-fixtures"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Byte fixtures for the app's wire codec: the engine reads each request the app wrote, writes it back, and answers it."
+
+[dependencies]
+siffra-engine = { path = "../../engine" }
+
+[workspace]
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+missing_safety_doc = "deny"

@@ -1,0 +1,49 @@
+name: release
+
+# A tag v<version> builds the wasm, checks that js/package.json and
+# engine/Cargo.toml carry that version, publishes @siffralabs/engine to npm
+# with provenance (npm trusted publishing, no token), and attaches the wasm
+# to a GitHub release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    environment: npm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: versions match the tag
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          js=$(node -p "require('./js/package.json').version")
+          rs=$(grep -m1 '^version' engine/Cargo.toml | cut -d'"' -f2)
+          test "$tag" = "$js" && test "$tag" = "$rs" || { echo "tag $tag, js $js, crate $rs"; exit 1; }
+      - name: build
+        working-directory: js
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          pnpm test
+      - name: publish
+        working-directory: js
+        run: npm publish --provenance --access public
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: js/dist/siffra_engine.wasm
+          generate_release_notes: true

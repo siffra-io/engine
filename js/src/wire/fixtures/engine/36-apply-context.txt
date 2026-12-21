@@ -1,0 +1,52 @@
+apply request #36
+WithContext {
+    context: RecalcContext {
+        utc_millis: 0.0,
+        offset_minutes: 60,
+        seed: 18364758544493064720,
+    },
+    request: Apply(
+        Transaction {
+            operations: [],
+        },
+    ),
+}
+
+apply answer #36
+Apply(
+    Ok(
+        Changes {
+            changed: Changed {
+                blocks: {},
+                cells: [],
+                properties: {},
+                sheets: {},
+                comments: {},
+                settings: false,
+                named_styles: false,
+                done: true,
+                held: None,
+            },
+            record: [
+                1,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                172,
+                51,
+                245,
+                143,
+                220,
+                44,
+                154,
+                82,
+            ],
+            made: [],
+        },
+    ),
+)

@@ -1,0 +1,11 @@
+[package]
+name = "grid-dump"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Prints a .grid workbook file as text: header, chunks with their flags, and each known chunk's contents (R200)."
+
+[dependencies]
+siffra-engine = { path = "../../engine" }
+
+[workspace]

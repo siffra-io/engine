@@ -1,0 +1,66 @@
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            engine
+            importer
+      - name: engine
+        working-directory: engine
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -q -- -D warnings
+          cargo clippy --all-targets --features thread-safe -q -- -D warnings
+          cargo test -q
+          cargo test --features thread-safe -q
+          cargo build --release --features bench --benches -q
+          cargo build --release --target wasm32-unknown-unknown --lib
+      - name: importer
+        working-directory: importer
+        run: cargo fmt --check && cargo clippy --all-targets -q -- -D warnings && cargo test -q
+      - name: tools
+        run: |
+          (cd tools/grid-dump && cargo build -q)
+          (cd tools/wire-fixtures && cargo build -q)
+
+  js:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: js/pnpm-lock.yaml
+      - working-directory: js
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+          pnpm build
+          pnpm test

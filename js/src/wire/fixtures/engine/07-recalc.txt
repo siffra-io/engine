@@ -1,0 +1,19 @@
+recalc_volatile request #7
+RecalcVolatile
+
+recalc_volatile answer #7
+RecalcVolatile(
+    Ok(
+        Changed {
+            blocks: {},
+            cells: [],
+            properties: {},
+            sheets: {},
+            comments: {},
+            settings: false,
+            named_styles: false,
+            done: true,
+            held: None,
+        },
+    ),
+)

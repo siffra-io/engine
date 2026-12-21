@@ -1,0 +1,20 @@
+apply request #46
+Apply(
+    Transaction {
+        operations: [
+            SetSheetLocked {
+                sheet: SheetId(
+                    2,
+                ),
+                locked: false,
+            },
+        ],
+    },
+)
+
+apply answer #46
+Apply(
+    Err(
+        OwnerOnly,
+    ),
+)

@@ -1,0 +1,111 @@
+ask request #26
+Ask(
+    [
+        Evaluate {
+            text: "=this.growth*2",
+            at: Address {
+                root: Block(
+                    BlockId(
+                        0,
+                    ),
+                ),
+                path: [
+                    Key(
+                        KeyId(
+                            4294967295,
+                        ),
+                    ),
+                ],
+            },
+            overrides: [
+                (
+                    Address {
+                        root: Block(
+                            BlockId(
+                                0,
+                            ),
+                        ),
+                        path: [
+                            Key(
+                                KeyId(
+                                    4294967295,
+                                ),
+                            ),
+                        ],
+                    },
+                    Literal(
+                        Number(
+                            0.3,
+                        ),
+                    ),
+                ),
+            ],
+        },
+        CellInfo(
+            Address {
+                root: Block(
+                    BlockId(
+                        0,
+                    ),
+                ),
+                path: [
+                    Key(
+                        KeyId(
+                            4294967295,
+                        ),
+                    ),
+                ],
+            },
+        ),
+    ],
+)
+
+ask answer #26
+Ask(
+    [
+        (
+            Evaluate,
+            Ok(
+                Evaluate(
+                    Evaluation {
+                        flags: 0,
+                        value: Literal(
+                            Number(
+                                0.6,
+                            ),
+                        ),
+                        overrides: [
+                            (
+                                0,
+                                Some(
+                                    ValidationId(
+                                        3,
+                                    ),
+                                ),
+                            ),
+                        ],
+                    },
+                ),
+            ),
+        ),
+        (
+            CellInfo,
+            Ok(
+                CellInfo(
+                    CellInfo {
+                        formula: None,
+                        references: [],
+                        error: None,
+                        spill: None,
+                        flags: 2,
+                        validation: Some(
+                            ValidationId(
+                                3,
+                            ),
+                        ),
+                    },
+                ),
+            ),
+        ),
+    ],
+)

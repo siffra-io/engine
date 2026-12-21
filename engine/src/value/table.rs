@@ -1,0 +1,514 @@
+//! R20, R25, R43, R62, R64, R73: Table, rows under named fields with stable
+//! field ids, kept in place behind a row order list.
+
+use std::collections::BTreeMap;
+
+use crate::error::EngineError;
+use crate::filters::RowFilter;
+use crate::names::check_name;
+use crate::shared::Text;
+use crate::slot::{Slot, StyleId, ValidationId, check_nested};
+use crate::value::Value;
+
+/// A field's stable id (R20, R43). Renaming or moving the field keeps it. Ids
+/// are counted per table and never reused (R11).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct FieldId(pub u32);
+
+#[derive(Clone, Debug)]
+pub struct Field {
+    pub id: FieldId,
+    pub name: Text,
+}
+
+/// One stored row: its cells in field order, and its style (R62) and height in
+/// 4 px units (R64), which move with the row.
+#[derive(Clone, Debug)]
+struct TableRow {
+    cells: Vec<Slot>,
+    style: Option<StyleId>,
+    height: Option<u32>,
+}
+
+/// Rows under named fields (R20). Field names are unique, compared without
+/// case, and can't be empty (R25).
+///
+/// Rows stay where they were stored (R73). `order` lists the stored rows by
+/// position, so inserting, deleting and sorting change only that list. A
+/// deleted row's seat is reused by a later insert. Positions count from 0 and
+/// are the positions references use (R43).
+///
+/// Column styles (R62), widths in 4 px units (R64) and validations (R146)
+/// are kept by field id.
+#[derive(Clone, Debug)]
+pub struct Table {
+    fields: Vec<Field>,
+    rows: Vec<Option<TableRow>>,
+    order: Vec<u32>,
+    free: Vec<u32>,
+    next_field: u32,
+    depth: usize,
+    field_styles: BTreeMap<FieldId, StyleId>,
+    field_widths: BTreeMap<FieldId, u32>,
+    field_validations: BTreeMap<FieldId, ValidationId>,
+    /// R155: the filters, in the order they were set.
+    filters: Vec<RowFilter>,
+}
+
+impl Table {
+    pub fn new(field_names: &[&str]) -> Result<Table, EngineError> {
+        let mut table = Table {
+            fields: Vec::new(),
+            rows: Vec::new(),
+            order: Vec::new(),
+            free: Vec::new(),
+            next_field: 0,
+            depth: 1,
+            field_styles: BTreeMap::new(),
+            field_widths: BTreeMap::new(),
+            field_validations: BTreeMap::new(),
+            filters: Vec::new(),
+        };
+        for name in field_names {
+            table.add_field(name)?;
+        }
+        Ok(table)
+    }
+
+    /// Finds a field by name, ignoring case (R87).
+    pub fn field_id(&self, name: &str) -> Option<FieldId> {
+        self.fields
+            .iter()
+            .find(|field| crate::case::same(&field.name, name))
+            .map(|field| field.id)
+    }
+
+    pub fn fields(&self) -> &[Field] {
+        &self.fields
+    }
+
+    /// R235: the fields that stand from one field to another now, leftmost
+    /// first, whichever end was named first. `None` when either is gone.
+    pub fn between(&self, a: FieldId, b: FieldId) -> Option<&[Field]> {
+        let position = |id: FieldId| self.fields.iter().position(|field| field.id == id);
+        let (a, b) = (position(a)?, position(b)?);
+        Some(&self.fields[a.min(b)..=a.max(b)])
+    }
+
+    /// R236: the fields a list of pieces covers now, in the written order; a
+    /// range piece gives its fields leftmost first. `None` when a named
+    /// field is gone.
+    pub fn listed(&self, pieces: &[(FieldId, FieldId)]) -> Option<Vec<FieldId>> {
+        let mut fields = Vec::new();
+        for (a, b) in pieces {
+            fields.extend(self.between(*a, *b)?.iter().map(|field| field.id));
+        }
+        Some(fields)
+    }
+
+    /// R235, R236: the fields a range part of several fields covers now.
+    pub fn covered(&self, part: &crate::formula::RangePart) -> Option<Vec<FieldId>> {
+        match part {
+            crate::formula::RangePart::Fields(a, b, _) => self.listed(&[(*a, *b)]),
+            crate::formula::RangePart::List(pieces, _) => self.listed(pieces),
+            _ => None,
+        }
+    }
+
+    /// The cell at a row's current position (R43).
+    pub fn get(&self, row: usize, field: FieldId) -> Option<&Slot> {
+        let position = self.position(field)?;
+        self.row(row).map(|stored| &stored.cells[position])
+    }
+
+    pub fn row_count(&self) -> usize {
+        self.order.len()
+    }
+
+    pub fn depth(&self) -> usize {
+        self.depth
+    }
+
+    /// A row's style (R62), by current position.
+    pub fn row_style(&self, row: usize) -> Option<StyleId> {
+        self.row(row)?.style
+    }
+
+    /// A row's height in 8 px steps (R219), by current position.
+    pub fn row_height(&self, row: usize) -> Option<u32> {
+        self.row(row)?.height
+    }
+
+    /// A field's column style (R62).
+    pub fn field_style(&self, field: FieldId) -> Option<StyleId> {
+        self.field_styles.get(&field).copied()
+    }
+
+    /// A field's validation (R146): every cell under the field is checked
+    /// against it, unless the cell has its own.
+    pub fn field_validation(&self, field: FieldId) -> Option<ValidationId> {
+        self.field_validations.get(&field).copied()
+    }
+
+    /// The fields that have a validation (R146), by field id.
+    pub fn field_validations(&self) -> impl Iterator<Item = (FieldId, ValidationId)> + '_ {
+        self.field_validations.iter().map(|(&field, &id)| (field, id))
+    }
+
+    /// R155: the filters, in the order they were set.
+    pub fn filters(&self) -> &[RowFilter] {
+        &self.filters
+    }
+
+    /// A field's column width in 4 px units (R64).
+    pub fn field_width(&self, field: FieldId) -> Option<u32> {
+        self.field_widths.get(&field).copied()
+    }
+
+    fn row(&self, row: usize) -> Option<&TableRow> {
+        let &stored = self.order.get(row)?;
+        self.rows[stored as usize].as_ref()
+    }
+
+    fn row_mut(&mut self, row: usize) -> Result<&mut TableRow, EngineError> {
+        let &stored = self.order.get(row).ok_or(EngineError::OutOfRange)?;
+        self.rows[stored as usize].as_mut().ok_or(EngineError::OutOfRange)
+    }
+
+    fn live_rows(&mut self) -> impl Iterator<Item = &mut TableRow> {
+        self.rows.iter_mut().flatten()
+    }
+
+    fn position(&self, id: FieldId) -> Option<usize> {
+        self.fields.iter().position(|field| field.id == id)
+    }
+
+    /// R25: unique without case (`name_taken`), not empty and no space at the
+    /// start or end (`invalid_name`).
+    fn check_field_name(&self, name: &str, except: Option<FieldId>) -> Result<(), EngineError> {
+        check_name(name)?;
+        match self.field_id(name) {
+            Some(id) if Some(id) != except => Err(EngineError::NameTaken),
+            _ => Ok(()),
+        }
+    }
+
+    fn recount_depth(&mut self) {
+        let deepest = self
+            .rows
+            .iter()
+            .flatten()
+            .flat_map(|row| &row.cells)
+            .map(Slot::depth)
+            .max();
+        self.depth = 1 + deepest.unwrap_or(0);
+    }
+}
+
+/// Building a Table from its parts, for the engine's language (step 7): a
+/// Table value read from a message, and one put back from a sealed record.
+impl Table {
+    /// The id the next field will get (R11: ids are never reused).
+    pub(crate) fn next_field(&self) -> u32 {
+        self.next_field
+    }
+
+    /// A Table from its fields and its rows in order: each row's cells in
+    /// field order, its style and its height. Field ids must be unique and
+    /// below `next_field`; names follow R25 and rows R25's length.
+    pub(crate) fn from_parts(
+        fields: Vec<Field>,
+        next_field: u32,
+        rows: Vec<(Vec<Slot>, Option<StyleId>, Option<u32>)>,
+        field_styles: BTreeMap<FieldId, StyleId>,
+        field_widths: BTreeMap<FieldId, u32>,
+    ) -> Result<Table, EngineError> {
+        let mut table = Table::new(&[])?;
+        for field in fields {
+            if field.id.0 >= next_field || table.position(field.id).is_some() {
+                return Err(EngineError::InvalidShape);
+            }
+            table.check_field_name(&field.name, None)?;
+            table.fields.push(field);
+        }
+        table.next_field = next_field;
+        let known = |id: &FieldId| table.fields.iter().any(|field| field.id == *id);
+        if !field_styles.keys().all(known) || !field_widths.keys().all(known) {
+            return Err(EngineError::MissingField);
+        }
+        for (cells, style, height) in rows {
+            let at = table.order.len();
+            table.insert_row(at, cells)?;
+            let row = table.row_mut(at)?;
+            row.style = style;
+            row.height = height;
+        }
+        table.field_styles = field_styles;
+        table.field_widths = field_widths;
+        Ok(table)
+    }
+
+    /// The field styles and widths, by field id.
+    pub(crate) fn field_looks(&self) -> (&BTreeMap<FieldId, StyleId>, &BTreeMap<FieldId, u32>) {
+        (&self.field_styles, &self.field_widths)
+    }
+}
+
+/// Changes, crate-only: the outside world goes through `Document::apply` (step 8).
+impl Table {
+    /// Adds a field at the end. Existing rows get an Empty slot under it.
+    pub(crate) fn add_field(&mut self, name: &str) -> Result<FieldId, EngineError> {
+        self.check_field_name(name, None)?;
+        let id = FieldId(self.next_field);
+        self.next_field += 1;
+        self.fields.push(Field {
+            id,
+            name: Text::from(name),
+        });
+        for row in self.live_rows() {
+            row.cells.push(Slot::empty());
+        }
+        Ok(id)
+    }
+
+    /// R140: inserts an empty field named `name` before the field at
+    /// position `at` (0 to the field count). Its id is the next unused one
+    /// (R11); every row gets an Empty slot under it.
+    pub(crate) fn insert_field(&mut self, at: usize, name: &str) -> Result<FieldId, EngineError> {
+        if at > self.fields.len() {
+            return Err(EngineError::OutOfRange);
+        }
+        self.check_field_name(name, None)?;
+        let id = FieldId(self.next_field);
+        self.next_field += 1;
+        self.fields.insert(
+            at,
+            Field {
+                id,
+                name: Text::from(name),
+            },
+        );
+        for row in self.live_rows() {
+            row.cells.insert(at, Slot::empty());
+        }
+        Ok(id)
+    }
+
+    /// R140: removes the fields with these ids, each with its cells, column
+    /// style and width. A Table keeps at least one field (`invalid_shape`).
+    pub(crate) fn delete_fields(&mut self, ids: &[FieldId]) -> Result<(), EngineError> {
+        let mut positions = Vec::with_capacity(ids.len());
+        for &id in ids {
+            let position = self.position(id).ok_or(EngineError::MissingField)?;
+            if !positions.contains(&position) {
+                positions.push(position);
+            }
+        }
+        if positions.len() >= self.fields.len() {
+            return Err(EngineError::InvalidShape);
+        }
+        // From the last, so the positions still to go stay where they are.
+        positions.sort_unstable_by(|a, b| b.cmp(a));
+        for position in positions {
+            let id = self.fields.remove(position).id;
+            self.field_styles.remove(&id);
+            self.field_widths.remove(&id);
+            self.field_validations.remove(&id);
+            self.filters.retain(|filter| filter.field != id);
+            for row in self.live_rows() {
+                row.cells.remove(position);
+            }
+        }
+        self.recount_depth();
+        Ok(())
+    }
+
+    /// R140: renames a field. Its id stays, so no reference changes (R43).
+    pub(crate) fn rename_field(&mut self, id: FieldId, name: &str) -> Result<(), EngineError> {
+        let position = self.position(id).ok_or(EngineError::MissingField)?;
+        self.check_field_name(name, Some(id))?;
+        self.fields[position].name = Text::from(name);
+        Ok(())
+    }
+
+    /// R140: moves a field to position `to` among the fields, with its cells;
+    /// its style and width are kept by id (R62), so they come along.
+    pub(crate) fn move_field(&mut self, id: FieldId, to: usize) -> Result<(), EngineError> {
+        let from = self.position(id).ok_or(EngineError::MissingField)?;
+        if to >= self.fields.len() {
+            return Err(EngineError::OutOfRange);
+        }
+        let field = self.fields.remove(from);
+        self.fields.insert(to, field);
+        for row in self.live_rows() {
+            let slot = row.cells.remove(from);
+            row.cells.insert(to, slot);
+        }
+        Ok(())
+    }
+
+    /// Inserts a row before the row at `at` (R73): the row is stored once and
+    /// only the row order list changes. A row with the wrong number of cells
+    /// answers `invalid_shape` (R25).
+    pub(crate) fn insert_row(&mut self, at: usize, slots: Vec<Slot>) -> Result<(), EngineError> {
+        if at > self.order.len() {
+            return Err(EngineError::OutOfRange);
+        }
+        if slots.len() != self.fields.len() {
+            return Err(EngineError::InvalidShape);
+        }
+        for slot in &slots {
+            check_nested(slot)?;
+        }
+        self.depth = self.depth.max(1 + slots.iter().map(Slot::depth).max().unwrap_or(0));
+        let row = TableRow {
+            cells: slots,
+            style: None,
+            height: None,
+        };
+        let stored = match self.free.pop() {
+            Some(seat) => {
+                self.rows[seat as usize] = Some(row);
+                seat
+            }
+            None => {
+                self.rows.push(Some(row));
+                (self.rows.len() - 1) as u32
+            }
+        };
+        self.order.insert(at, stored);
+        Ok(())
+    }
+
+    /// Replaces one cell and hands back the old record (R31).
+    pub(crate) fn set(&mut self, row: usize, field: FieldId, slot: Slot) -> Result<Slot, EngineError> {
+        check_nested(&slot)?;
+        let Some(position) = self.position(field) else {
+            return Err(EngineError::MissingField);
+        };
+        let depth = slot.depth();
+        let old = std::mem::replace(&mut self.row_mut(row)?.cells[position], slot);
+        if old.depth() > 0 {
+            self.recount_depth();
+        } else {
+            self.depth = self.depth.max(1 + depth);
+        }
+        Ok(old)
+    }
+
+    /// Removes the row at a position and hands back its records (R31). Only
+    /// the row order list changes; the row's seat is reused later (R73).
+    pub(crate) fn remove_row(&mut self, row: usize) -> Result<Vec<Slot>, EngineError> {
+        if row >= self.order.len() {
+            return Err(EngineError::OutOfRange);
+        }
+        let stored = self.order.remove(row);
+        let removed = self.rows[stored as usize].take().map_or_else(Vec::new, |row| row.cells);
+        self.free.push(stored);
+        if removed.iter().any(|slot| slot.depth() > 0) {
+            self.recount_depth();
+        }
+        Ok(removed)
+    }
+
+    /// Puts the rows in a new order (R73): `order[i]` is the current position
+    /// of the row that goes to position `i`. Anything but each current
+    /// position exactly once answers `invalid_shape`.
+    pub(crate) fn reorder_rows(&mut self, order: &[usize]) -> Result<(), EngineError> {
+        let mut seen = vec![false; self.order.len()];
+        for &at in order {
+            match seen.get_mut(at) {
+                Some(seen) if !*seen => *seen = true,
+                _ => return Err(EngineError::InvalidShape),
+            }
+        }
+        if order.len() != self.order.len() {
+            return Err(EngineError::InvalidShape);
+        }
+        self.order = order.iter().map(|&at| self.order[at]).collect();
+        Ok(())
+    }
+
+    /// Sorts the rows by one field (R73): stable, Empty last in both
+    /// directions. Only the row order list changes, so each row keeps its
+    /// cells, style and height. References keep pointing at positions
+    /// (R43).
+    /// R150: a formula sorts by its result, `results[row]` by the row's
+    /// position before the sort (Empty when it has none), and moves with
+    /// its row.
+    pub(crate) fn sort_rows(&mut self, field: FieldId, descending: bool, results: &[Value]) -> Result<(), EngineError> {
+        let Some(position) = self.position(field) else {
+            return Err(EngineError::MissingField);
+        };
+        let mut keyed = Vec::with_capacity(self.order.len());
+        for (row, &stored) in self.order.iter().enumerate() {
+            let cell = self.rows[stored as usize].as_ref().map(|row| &row.cells[position]);
+            let value = match cell.and_then(Slot::value) {
+                Some(value) => value,
+                None => results.get(row).unwrap_or(&Value::Empty),
+            };
+            keyed.push((crate::sort::SortKey::of(value), stored));
+        }
+        keyed.sort_by(|(a, _), (b, _)| crate::sort::compare(a, b, descending));
+        self.order = keyed.into_iter().map(|(_, stored)| stored).collect();
+        Ok(())
+    }
+
+    /// Sets or clears a row's style (R62) and hands back the old one.
+    pub(crate) fn set_row_style(&mut self, row: usize, style: Option<StyleId>) -> Result<Option<StyleId>, EngineError> {
+        Ok(std::mem::replace(&mut self.row_mut(row)?.style, style))
+    }
+
+    /// Sets or clears a row's height in 8 px steps, up to 255 (R219).
+    pub(crate) fn set_row_height(&mut self, row: usize, units: Option<u32>) -> Result<Option<u32>, EngineError> {
+        let units = crate::limits::line_size(units)?;
+        Ok(std::mem::replace(&mut self.row_mut(row)?.height, units))
+    }
+
+    /// Sets or clears a field's column style (R62).
+    pub(crate) fn set_field_style(
+        &mut self,
+        field: FieldId,
+        style: Option<StyleId>,
+    ) -> Result<Option<StyleId>, EngineError> {
+        self.position(field).ok_or(EngineError::MissingField)?;
+        Ok(match style {
+            Some(style) => self.field_styles.insert(field, style),
+            None => self.field_styles.remove(&field),
+        })
+    }
+
+    /// Sets or clears a field's validation (R146).
+    pub(crate) fn set_field_validation(
+        &mut self,
+        field: FieldId,
+        validation: Option<ValidationId>,
+    ) -> Result<Option<ValidationId>, EngineError> {
+        self.position(field).ok_or(EngineError::MissingField)?;
+        Ok(match validation {
+            Some(validation) => self.field_validations.insert(field, validation),
+            None => self.field_validations.remove(&field),
+        })
+    }
+
+    /// R155: puts these filters in place of the ones there. Each names a
+    /// field of the Table (`missing_field`) and has a value that fits its
+    /// op (`invalid_shape`).
+    pub(crate) fn set_filters(&mut self, filters: Vec<RowFilter>) -> Result<(), EngineError> {
+        for filter in &filters {
+            self.position(filter.field).ok_or(EngineError::MissingField)?;
+            filter.check()?;
+        }
+        self.filters = filters;
+        Ok(())
+    }
+
+    /// Sets or clears a field's column width in 4 px units (R64).
+    pub(crate) fn set_field_width(&mut self, field: FieldId, units: Option<u32>) -> Result<Option<u32>, EngineError> {
+        self.position(field).ok_or(EngineError::MissingField)?;
+        Ok(match crate::limits::line_size(units)? {
+            Some(units) => self.field_widths.insert(field, units),
+            None => self.field_widths.remove(&field),
+        })
+    }
+}

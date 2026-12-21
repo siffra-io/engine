@@ -1,0 +1,139 @@
+ask request #23
+Ask(
+    [
+        CellInfo(
+            Address {
+                root: Block(
+                    BlockId(
+                        0,
+                    ),
+                ),
+                path: [
+                    Key(
+                        KeyId(
+                            4294967295,
+                        ),
+                    ),
+                ],
+            },
+        ),
+        CellInfo(
+            Address {
+                root: Block(
+                    BlockId(
+                        0,
+                    ),
+                ),
+                path: [
+                    Key(
+                        KeyId(
+                            4294967295,
+                        ),
+                    ),
+                    Cell(
+                        8,
+                        0,
+                    ),
+                ],
+            },
+        ),
+    ],
+)
+
+ask answer #23
+Ask(
+    [
+        (
+            CellInfo,
+            Ok(
+                CellInfo(
+                    CellInfo {
+                        formula: None,
+                        references: [],
+                        error: None,
+                        spill: None,
+                        flags: 2,
+                        validation: Some(
+                            ValidationId(
+                                3,
+                            ),
+                        ),
+                    },
+                ),
+            ),
+        ),
+        (
+            CellInfo,
+            Ok(
+                CellInfo(
+                    CellInfo {
+                        formula: Some(
+                            "=NOSUCH(1)",
+                        ),
+                        references: [],
+                        error: Some(
+                            ErrorDetail {
+                                kind: Name,
+                                origin: Some(
+                                    Address {
+                                        root: Block(
+                                            BlockId(
+                                                0,
+                                            ),
+                                        ),
+                                        path: [
+                                            Key(
+                                                "data",
+                                            ),
+                                            Cell(
+                                                8,
+                                                0,
+                                            ),
+                                        ],
+                                    },
+                                ),
+                                addresses: [],
+                                names: [],
+                                reason: Some(
+                                    Reason {
+                                        code: "unknown_name",
+                                        function: None,
+                                        argument: 0,
+                                        values: [
+                                            Text(
+                                                "NOSUCH",
+                                            ),
+                                        ],
+                                        received: None,
+                                    },
+                                ),
+                                trace: [
+                                    Address {
+                                        root: Block(
+                                            BlockId(
+                                                0,
+                                            ),
+                                        ),
+                                        path: [
+                                            Key(
+                                                "data",
+                                            ),
+                                            Cell(
+                                                8,
+                                                0,
+                                            ),
+                                        ],
+                                    },
+                                ],
+                                cut: false,
+                            },
+                        ),
+                        spill: None,
+                        flags: 16,
+                        validation: None,
+                    },
+                ),
+            ),
+        ),
+    ],
+)

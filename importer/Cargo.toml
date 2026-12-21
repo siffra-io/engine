@@ -1,0 +1,26 @@
+[package]
+name = "grid-importer"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Turns Excel workbooks into .grid workbooks through the engine. The engine itself never reads xlsx (P5)."
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "grid-import"
+path = "src/bin/grid-import.rs"
+
+[dependencies]
+calamine = "0.39.0"
+# The same zip calamine reads with: for Excel tables, which calamine
+# only gives with all their cells.
+zip = { version = "9.0", default-features = false, features = ["deflate"] }
+siffra-engine = { path = "../engine" }
+
+[workspace]
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+missing_safety_doc = "deny"

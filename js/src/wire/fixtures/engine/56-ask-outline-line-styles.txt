@@ -1,0 +1,493 @@
+ask request #56
+Ask(
+    [
+        Outline,
+    ],
+)
+
+ask answer #56
+Ask(
+    [
+        (
+            Outline,
+            Ok(
+                Outline(
+                    Outline {
+                        blocks: [
+                            OutlineBlock {
+                                id: BlockId(
+                                    0,
+                                ),
+                                name: Some(
+                                    "Costs",
+                                ),
+                                layout: Empty,
+                                data: 0,
+                                rows: 0,
+                                columns: 0,
+                                fields: [],
+                                properties: [],
+                                filters: [],
+                                hidden: [],
+                                row_sizes: [],
+                                column_sizes: [],
+                                locked: false,
+                                row_styles: [],
+                                column_styles: [],
+                            },
+                            OutlineBlock {
+                                id: BlockId(
+                                    1,
+                                ),
+                                name: Some(
+                                    "Totals",
+                                ),
+                                layout: Empty,
+                                data: 0,
+                                rows: 0,
+                                columns: 0,
+                                fields: [],
+                                properties: [],
+                                filters: [],
+                                hidden: [],
+                                row_sizes: [],
+                                column_sizes: [],
+                                locked: false,
+                                row_styles: [],
+                                column_styles: [],
+                            },
+                            OutlineBlock {
+                                id: BlockId(
+                                    2,
+                                ),
+                                name: Some(
+                                    "Costs 2",
+                                ),
+                                layout: Empty,
+                                data: 0,
+                                rows: 0,
+                                columns: 0,
+                                fields: [],
+                                properties: [],
+                                filters: [],
+                                hidden: [],
+                                row_sizes: [],
+                                column_sizes: [],
+                                locked: false,
+                                row_styles: [],
+                                column_styles: [],
+                            },
+                            OutlineBlock {
+                                id: BlockId(
+                                    3,
+                                ),
+                                name: Some(
+                                    "Totals 2",
+                                ),
+                                layout: Empty,
+                                data: 0,
+                                rows: 0,
+                                columns: 0,
+                                fields: [],
+                                properties: [],
+                                filters: [],
+                                hidden: [],
+                                row_sizes: [],
+                                column_sizes: [],
+                                locked: false,
+                                row_styles: [],
+                                column_styles: [],
+                            },
+                            OutlineBlock {
+                                id: BlockId(
+                                    4,
+                                ),
+                                name: None,
+                                layout: Empty,
+                                data: 1,
+                                rows: 5,
+                                columns: 3,
+                                fields: [],
+                                properties: [],
+                                filters: [],
+                                hidden: [],
+                                row_sizes: [],
+                                column_sizes: [],
+                                locked: false,
+                                row_styles: [],
+                                column_styles: [],
+                            },
+                            OutlineBlock {
+                                id: BlockId(
+                                    5,
+                                ),
+                                name: Some(
+                                    "Sized",
+                                ),
+                                layout: Empty,
+                                data: 1,
+                                rows: 0,
+                                columns: 0,
+                                fields: [],
+                                properties: [],
+                                filters: [],
+                                hidden: [],
+                                row_sizes: [
+                                    (
+                                        0,
+                                        6,
+                                    ),
+                                    (
+                                        4,
+                                        255,
+                                    ),
+                                ],
+                                column_sizes: [
+                                    (
+                                        2,
+                                        20,
+                                    ),
+                                ],
+                                locked: false,
+                                row_styles: [],
+                                column_styles: [],
+                            },
+                            OutlineBlock {
+                                id: BlockId(
+                                    6,
+                                ),
+                                name: Some(
+                                    "Loan",
+                                ),
+                                layout: Empty,
+                                data: 1,
+                                rows: 2,
+                                columns: 2,
+                                fields: [],
+                                properties: [],
+                                filters: [],
+                                hidden: [],
+                                row_sizes: [],
+                                column_sizes: [],
+                                locked: true,
+                                row_styles: [],
+                                column_styles: [],
+                            },
+                            OutlineBlock {
+                                id: BlockId(
+                                    7,
+                                ),
+                                name: Some(
+                                    "Styled",
+                                ),
+                                layout: Empty,
+                                data: 1,
+                                rows: 1,
+                                columns: 2,
+                                fields: [],
+                                properties: [],
+                                filters: [],
+                                hidden: [],
+                                row_sizes: [],
+                                column_sizes: [],
+                                locked: false,
+                                row_styles: [],
+                                column_styles: [],
+                            },
+                            OutlineBlock {
+                                id: BlockId(
+                                    8,
+                                ),
+                                name: Some(
+                                    "Painted",
+                                ),
+                                layout: Empty,
+                                data: 1,
+                                rows: 2,
+                                columns: 2,
+                                fields: [],
+                                properties: [],
+                                filters: [],
+                                hidden: [],
+                                row_sizes: [],
+                                column_sizes: [],
+                                locked: false,
+                                row_styles: [
+                                    (
+                                        0,
+                                        3,
+                                    ),
+                                    (
+                                        4,
+                                        3,
+                                    ),
+                                ],
+                                column_styles: [
+                                    (
+                                        2,
+                                        3,
+                                    ),
+                                ],
+                            },
+                        ],
+                        names: [],
+                        sheets: [
+                            OutlineSheet {
+                                id: SheetId(
+                                    1,
+                                ),
+                                name: "Tabs",
+                                hidden: true,
+                                color: Some(
+                                    "tab-blue",
+                                ),
+                                locked: false,
+                            },
+                            OutlineSheet {
+                                id: SheetId(
+                                    0,
+                                ),
+                                name: "Plan",
+                                hidden: false,
+                                color: None,
+                                locked: false,
+                            },
+                            OutlineSheet {
+                                id: SheetId(
+                                    2,
+                                ),
+                                name: "Rates",
+                                hidden: false,
+                                color: None,
+                                locked: true,
+                            },
+                        ],
+                        styles: [
+                            OutlineStyle {
+                                id: StyleId(
+                                    1,
+                                ),
+                                parts: [
+                                    None,
+                                    Some(
+                                        Object {
+                                            entries: [
+                                                (
+                                                    "color",
+                                                    Slot {
+                                                        input: Value(
+                                                            Literal(
+                                                                Text(
+                                                                    "amber",
+                                                                ),
+                                                            ),
+                                                        ),
+                                                        style: None,
+                                                        validation: None,
+                                                    },
+                                                ),
+                                            ],
+                                            depth: 1,
+                                        },
+                                    ),
+                                    None,
+                                    None,
+                                    None,
+                                ],
+                                number_format: None,
+                                based_on: None,
+                            },
+                            OutlineStyle {
+                                id: StyleId(
+                                    2,
+                                ),
+                                parts: [
+                                    Some(
+                                        Object {
+                                            entries: [
+                                                (
+                                                    "weight",
+                                                    Slot {
+                                                        input: Value(
+                                                            Literal(
+                                                                Text(
+                                                                    "bold",
+                                                                ),
+                                                            ),
+                                                        ),
+                                                        style: None,
+                                                        validation: None,
+                                                    },
+                                                ),
+                                            ],
+                                            depth: 1,
+                                        },
+                                    ),
+                                    None,
+                                    None,
+                                    None,
+                                    None,
+                                ],
+                                number_format: None,
+                                based_on: Some(
+                                    NamedStyleId(
+                                        1,
+                                    ),
+                                ),
+                            },
+                            OutlineStyle {
+                                id: StyleId(
+                                    3,
+                                ),
+                                parts: [
+                                    None,
+                                    Some(
+                                        Object {
+                                            entries: [
+                                                (
+                                                    "color",
+                                                    Slot {
+                                                        input: Value(
+                                                            Literal(
+                                                                Text(
+                                                                    "rose",
+                                                                ),
+                                                            ),
+                                                        ),
+                                                        style: None,
+                                                        validation: None,
+                                                    },
+                                                ),
+                                            ],
+                                            depth: 1,
+                                        },
+                                    ),
+                                    None,
+                                    None,
+                                    None,
+                                ],
+                                number_format: None,
+                                based_on: None,
+                            },
+                        ],
+                        validations: [],
+                        comments: [],
+                        settings: Object {
+                            entries: [
+                                (
+                                    "colors",
+                                    Slot {
+                                        input: Value(
+                                            List(
+                                                List {
+                                                    items: [
+                                                        Slot {
+                                                            input: Value(
+                                                                Literal(
+                                                                    Text(
+                                                                        "custom-blue",
+                                                                    ),
+                                                                ),
+                                                            ),
+                                                            style: None,
+                                                            validation: None,
+                                                        },
+                                                        Slot {
+                                                            input: Value(
+                                                                Literal(
+                                                                    Text(
+                                                                        "custom-rust",
+                                                                    ),
+                                                                ),
+                                                            ),
+                                                            style: None,
+                                                            validation: None,
+                                                        },
+                                                    ],
+                                                    depth: 1,
+                                                },
+                                            ),
+                                        ),
+                                        style: None,
+                                        validation: None,
+                                    },
+                                ),
+                                (
+                                    "font",
+                                    Slot {
+                                        input: Value(
+                                            Literal(
+                                                Text(
+                                                    "Geist",
+                                                ),
+                                            ),
+                                        ),
+                                        style: None,
+                                        validation: None,
+                                    },
+                                ),
+                                (
+                                    "size",
+                                    Slot {
+                                        input: Value(
+                                            Literal(
+                                                Number(
+                                                    13.0,
+                                                ),
+                                            ),
+                                        ),
+                                        style: None,
+                                        validation: None,
+                                    },
+                                ),
+                                (
+                                    "table_look",
+                                    Slot {
+                                        input: Value(
+                                            Object(
+                                                Object {
+                                                    entries: [
+                                                        (
+                                                            "preset",
+                                                            Slot {
+                                                                input: Value(
+                                                                    Literal(
+                                                                        Text(
+                                                                            "Banded",
+                                                                        ),
+                                                                    ),
+                                                                ),
+                                                                style: None,
+                                                                validation: None,
+                                                            },
+                                                        ),
+                                                    ],
+                                                    depth: 1,
+                                                },
+                                            ),
+                                        ),
+                                        style: None,
+                                        validation: None,
+                                    },
+                                ),
+                            ],
+                            depth: 2,
+                        },
+                        named_styles: [
+                            OutlineNamedStyle {
+                                id: NamedStyleId(
+                                    1,
+                                ),
+                                name: "Input",
+                                look: StyleId(
+                                    1,
+                                ),
+                                removed: true,
+                            },
+                        ],
+                    },
+                ),
+            ),
+        ),
+    ],
+)

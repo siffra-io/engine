@@ -1,0 +1,13 @@
+set_budget request #6
+SetBudget(
+    Some(
+        16.0,
+    ),
+)
+
+set_budget answer #6
+SetBudget(
+    Ok(
+        (),
+    ),
+)

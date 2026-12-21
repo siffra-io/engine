@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Siffra engine playground</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Siffra engine playground</h1>
+      <p>
+        Type a number, some text or a formula (starting with <code>=</code>) into any cell. The
+        <a href="https://github.com/siffra-io/engine">Siffra engine</a> runs here as WebAssembly, in this page,
+        with no server.
+      </p>
+    </header>
+    <main>
+      <p id="status">Loading the engine…</p>
+      <table id="sheet" aria-label="Sheet"></table>
+      <p class="hint">
+        A formula that answers a list keeps it in its own cell; wrap it in <code>SPILL</code> to spread it over the
+        cells beside it. Try <code>=SUM(A1:A5)</code>, <code>=SPILL(SEQUENCE(4,2))</code>, <code>=LET(x,A1*2,x+1)</code> or
+        <code>=XLOOKUP(3,A1:A5,B1:B5)</code>. <a href="https://github.com/siffra-io/engine/blob/main/FORMULAS.md">Every function</a>.
+      </p>
+    </main>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

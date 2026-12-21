@@ -1,0 +1,19 @@
+version 0.6, unknown parts kept 0, at risk 0
+block 0
+  data: grid lines [] [] [] [] [] [(2, ValidationId(2))]
+    A1 Literal(Text("Rent"))
+    A2 Literal(Text("Food"))
+    A4 rule 1 Literal(Text("Food"))
+    A6 look 1 Literal(Number(1.0))
+    B1 =A1
+    C5 rule 3 Literal(Number(2000.0))
+  _name: Literal(Text("Budget"))
+block 1
+  _name: Literal(Text("Plan"))
+  data: Table(Table { fields: [Field { id: FieldId(0), name: "Category" }, Field { id: FieldId(1), name: "Limit" }], rows: [Some(TableRow { cells: [Slot { input: Value(Literal(Text("Rent"))), style: None, validation: None }, Slot { input: Value(Literal(Number(900.0))), style: None, validation: None }], style: None, height: None }), Some(TableRow { cells: [Slot { input: Value(Literal(Text("Food"))), style: None, validation: None }, Slot { input: Value(Literal(Number(300.0))), style: None, validation: None }], style: None, height: None })], order: [0, 1], free: [], next_field: 2, depth: 1, field_styles: {}, field_widths: {}, field_validations: {}, filters: [] })
+name 0 "Cap": Literal(Number(1000.0))
+look 1: Look { font: None, fill: Some(PartId(1)), border: None, alignment: None, protection: None, number_format: None, based_on: None }
+rule 1: Object { entries: [("allow", Slot { input: Value(Literal(Text("list"))), style: None, validation: None }), ("source", Slot { input: Formula(Formula { tree: Reference(FormulaRef { target: Block(BlockId(1)), path: [Key(Key("data"))], range: Some(Rows(FieldId(0), None)), deleted: false }), stamp: 4294967295 }), style: None, validation: None })], depth: 1 }
+rule 2: Object { entries: [("allow", Slot { input: Value(Literal(Text("decimal"))), style: None, validation: None }), ("op", Slot { input: Value(Literal(Text("at_most"))), style: None, validation: None }), ("value", Slot { input: Formula(Formula { tree: Chain(UnknownCall("SUM", [Reference(FormulaRef { target: Block(BlockId(1)), path: [Key(Key("data"))], range: Some(Rows(FieldId(1), None)), deleted: false })]), [(Add, Reference(FormulaRef { target: Name(NameId(0)), path: [], range: None, deleted: false }))]), stamp: 4294967295 }), style: None, validation: None })], depth: 1 }
+rule 3: Object { entries: [("allow", Slot { input: Value(Literal(Text("list"))), style: None, validation: None }), ("source", Slot { input: Formula(Formula { tree: Reference(FormulaRef { target: Block(BlockId(0)), path: [Key(Key("data"))], range: Some(Cells { rows: Lines(Relative(0), Relative(1)), columns: Lines(Relative(0), Relative(0)) }), deleted: false }), stamp: 4294967295 }), style: None, validation: None })], depth: 1 }
+result Address { root: Block(BlockId(0)), path: [Key(Key("data")), Cell(0, 1)] }: Literal(Text("Rent")) stale false

@@ -1,0 +1,19 @@
+keep_going request #29
+KeepGoing
+
+keep_going answer #29
+KeepGoing(
+    Ok(
+        Changed {
+            blocks: {},
+            cells: [],
+            properties: {},
+            sheets: {},
+            comments: {},
+            settings: false,
+            named_styles: false,
+            done: true,
+            held: None,
+        },
+    ),
+)

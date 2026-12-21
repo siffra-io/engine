@@ -1,0 +1,107 @@
+ask request #17
+Ask(
+    [
+        Uses(
+            ValidationId(
+                1,
+            ),
+        ),
+        Uses(
+            ValidationId(
+                2,
+            ),
+        ),
+    ],
+)
+
+ask answer #17
+Ask(
+    [
+        (
+            Uses,
+            Ok(
+                Uses(
+                    [
+                        Some(
+                            (
+                                Address {
+                                    root: Block(
+                                        BlockId(
+                                            0,
+                                        ),
+                                    ),
+                                    path: [
+                                        Key(
+                                            "data",
+                                        ),
+                                        Cell(
+                                            0,
+                                            0,
+                                        ),
+                                    ],
+                                },
+                                None,
+                            ),
+                        ),
+                        Some(
+                            (
+                                Address {
+                                    root: Block(
+                                        BlockId(
+                                            2,
+                                        ),
+                                    ),
+                                    path: [
+                                        Key(
+                                            "data",
+                                        ),
+                                        Cell(
+                                            0,
+                                            0,
+                                        ),
+                                    ],
+                                },
+                                None,
+                            ),
+                        ),
+                    ],
+                ),
+            ),
+        ),
+        (
+            Uses,
+            Ok(
+                Uses(
+                    [
+                        Some(
+                            (
+                                Address {
+                                    root: Block(
+                                        BlockId(
+                                            8,
+                                        ),
+                                    ),
+                                    path: [
+                                        Key(
+                                            "data",
+                                        ),
+                                        Cell(
+                                            0,
+                                            2,
+                                        ),
+                                    ],
+                                },
+                                Some(
+                                    Cell(
+                                        4294967295,
+                                        2,
+                                    ),
+                                ),
+                            ),
+                        ),
+                    ],
+                ),
+            ),
+        ),
+    ],
+)

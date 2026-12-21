@@ -1,0 +1,138 @@
+ask request #21
+Ask(
+    [
+        Window(
+            WindowAsk {
+                block: BlockId(
+                    0,
+                ),
+                rows: (
+                    8,
+                    8,
+                ),
+                columns: (
+                    0,
+                    0,
+                ),
+                lanes: 0,
+            },
+        ),
+        Evaluate {
+            text: "=NOSUCH(2)",
+            at: Address {
+                root: Block(
+                    BlockId(
+                        0,
+                    ),
+                ),
+                path: [
+                    Key(
+                        KeyId(
+                            4294967295,
+                        ),
+                    ),
+                    Cell(
+                        8,
+                        1,
+                    ),
+                ],
+            },
+            overrides: [],
+        },
+    ],
+)
+
+ask answer #21
+Ask(
+    [
+        (
+            Window,
+            Ok(
+                Window(
+                    Window {
+                        rows: 9,
+                        columns: 3,
+                        row_sizes: [],
+                        column_sizes: [],
+                        fields: [],
+                        positions: [
+                            0,
+                        ],
+                        values: [
+                            Error(
+                                Name,
+                            ),
+                        ],
+                        styles: None,
+                        flags: None,
+                        validations: None,
+                        reasons: [
+                            (
+                                0,
+                                Reason {
+                                    code: "unknown_name",
+                                    function: None,
+                                    argument: 0,
+                                    values: [
+                                        Text(
+                                            "NOSUCH",
+                                        ),
+                                    ],
+                                    received: None,
+                                },
+                            ),
+                        ],
+                    },
+                ),
+            ),
+        ),
+        (
+            Evaluate,
+            Ok(
+                Evaluate(
+                    Evaluation {
+                        flags: 0,
+                        value: Error(
+                            ErrorValue {
+                                kind: Name,
+                                origin: Some(
+                                    Address {
+                                        root: Block(
+                                            BlockId(
+                                                0,
+                                            ),
+                                        ),
+                                        path: [
+                                            Key(
+                                                "data",
+                                            ),
+                                            Cell(
+                                                8,
+                                                1,
+                                            ),
+                                        ],
+                                    },
+                                ),
+                                addresses: [],
+                                reason: Some(
+                                    Reason {
+                                        code: "unknown_name",
+                                        function: None,
+                                        argument: 0,
+                                        values: [
+                                            Text(
+                                                "NOSUCH",
+                                            ),
+                                        ],
+                                        received: None,
+                                    },
+                                ),
+                            },
+                        ),
+                        overrides: [],
+                    },
+                ),
+            ),
+        ),
+    ],
+)

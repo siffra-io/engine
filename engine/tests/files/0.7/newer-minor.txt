@@ -1,0 +1,8 @@
+version 0.8, unknown parts kept 3, at risk 2
+block 0
+  _name: Literal(Text("Sheet"))
+  data: grid lines [] [] [] [] [] []
+    A1 Literal(Number(4.0))
+    A2 =A1*2
+  rate: Error(ErrorValue { kind: Value, origin: None, addresses: [], reason: Some(Reason { code: "newer_kind", function: None, argument: 0, values: [], received: None }) })
+result Address { root: Block(BlockId(0)), path: [Key(Key("data")), Cell(1, 0)] }: Literal(Number(8.0)) stale false

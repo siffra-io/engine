@@ -1,0 +1,268 @@
+ask request #60
+Ask(
+    [
+        Resolve {
+            text: "Picks[Mar,Jan:Feb]",
+            at: Address {
+                root: Block(
+                    BlockId(
+                        0,
+                    ),
+                ),
+                path: [
+                    Key(
+                        KeyId(
+                            4294967295,
+                        ),
+                    ),
+                    Cell(
+                        0,
+                        1,
+                    ),
+                ],
+            },
+        },
+        Resolve {
+            text: "Picks[Feb, Item][1]",
+            at: Address {
+                root: Block(
+                    BlockId(
+                        0,
+                    ),
+                ),
+                path: [
+                    Key(
+                        KeyId(
+                            4294967295,
+                        ),
+                    ),
+                    Cell(
+                        0,
+                        1,
+                    ),
+                ],
+            },
+        },
+        Evaluate {
+            text: "=Picked",
+            at: Address {
+                root: Block(
+                    BlockId(
+                        0,
+                    ),
+                ),
+                path: [
+                    Key(
+                        KeyId(
+                            4294967295,
+                        ),
+                    ),
+                    Cell(
+                        0,
+                        1,
+                    ),
+                ],
+            },
+            overrides: [],
+        },
+    ],
+)
+
+ask answer #60
+Ask(
+    [
+        (
+            Resolve,
+            Ok(
+                Resolve(
+                    Resolved {
+                        status: 0,
+                        points_at: 2,
+                        shape: Some(
+                            (
+                                Address {
+                                    root: Block(
+                                        BlockId(
+                                            10,
+                                        ),
+                                    ),
+                                    path: [
+                                        Key(
+                                            "data",
+                                        ),
+                                        Field(
+                                            FieldId(
+                                                3,
+                                            ),
+                                            0,
+                                        ),
+                                    ],
+                                },
+                                Some(
+                                    Field(
+                                        FieldId(
+                                            3,
+                                        ),
+                                        0,
+                                    ),
+                                ),
+                            ),
+                        ),
+                        pieces: [
+                            (
+                                FieldId(
+                                    3,
+                                ),
+                                FieldId(
+                                    3,
+                                ),
+                            ),
+                            (
+                                FieldId(
+                                    1,
+                                ),
+                                FieldId(
+                                    2,
+                                ),
+                            ),
+                        ],
+                        rows: 1,
+                        columns: 3,
+                    },
+                ),
+            ),
+        ),
+        (
+            Resolve,
+            Ok(
+                Resolve(
+                    Resolved {
+                        status: 0,
+                        points_at: 2,
+                        shape: Some(
+                            (
+                                Address {
+                                    root: Block(
+                                        BlockId(
+                                            10,
+                                        ),
+                                    ),
+                                    path: [
+                                        Key(
+                                            "data",
+                                        ),
+                                        Field(
+                                            FieldId(
+                                                2,
+                                            ),
+                                            0,
+                                        ),
+                                    ],
+                                },
+                                Some(
+                                    Field(
+                                        FieldId(
+                                            2,
+                                        ),
+                                        0,
+                                    ),
+                                ),
+                            ),
+                        ),
+                        pieces: [
+                            (
+                                FieldId(
+                                    2,
+                                ),
+                                FieldId(
+                                    2,
+                                ),
+                            ),
+                            (
+                                FieldId(
+                                    0,
+                                ),
+                                FieldId(
+                                    0,
+                                ),
+                            ),
+                        ],
+                        rows: 1,
+                        columns: 2,
+                    },
+                ),
+            ),
+        ),
+        (
+            Evaluate,
+            Ok(
+                Evaluate(
+                    Evaluation {
+                        flags: 0,
+                        value: Array(
+                            Array {
+                                rows: 1,
+                                columns: 3,
+                                cells: {
+                                    (
+                                        0,
+                                        0,
+                                    ): Slot {
+                                        input: Value(
+                                            Literal(
+                                                Number(
+                                                    3.0,
+                                                ),
+                                            ),
+                                        ),
+                                        style: None,
+                                        validation: None,
+                                    },
+                                    (
+                                        0,
+                                        1,
+                                    ): Slot {
+                                        input: Value(
+                                            Literal(
+                                                Number(
+                                                    1.0,
+                                                ),
+                                            ),
+                                        ),
+                                        style: None,
+                                        validation: None,
+                                    },
+                                    (
+                                        0,
+                                        2,
+                                    ): Slot {
+                                        input: Value(
+                                            Literal(
+                                                Number(
+                                                    2.0,
+                                                ),
+                                            ),
+                                        ),
+                                        style: None,
+                                        validation: None,
+                                    },
+                                },
+                                depth: 1,
+                                blank: Slot {
+                                    input: Value(
+                                        Empty,
+                                    ),
+                                    style: None,
+                                    validation: None,
+                                },
+                                row_styles: {},
+                                column_styles: {},
+                            },
+                        ),
+                        overrides: [],
+                    },
+                ),
+            ),
+        ),
+    ],
+)
