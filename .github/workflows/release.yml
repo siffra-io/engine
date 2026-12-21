@@ -2,8 +2,14 @@ name: release
 
 # A tag v<version> builds the wasm, checks that js/package.json and
 # engine/Cargo.toml carry that version, publishes @siffralabs/engine to npm
-# with provenance (npm trusted publishing, no token), and attaches the wasm
-# to a GitHub release.
+# with provenance, and attaches the wasm to a GitHub release.
+#
+# npm only lets a package that already exists add a trusted publisher, so
+# the first release publishes with the NPM_TOKEN secret. After it, add this
+# workflow as the package's trusted publisher on npmjs.com (repository
+# siffra-io/engine, workflow release.yml, environment npm) and delete the
+# secret: with no token, npm publishes through OIDC. Provenance needs the
+# repository to be public.
 on:
   push:
     tags: ['v*']
@@ -40,8 +46,13 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm build
           pnpm test
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install -g npm@^11.5.1
       - name: publish
         working-directory: js
+        env:
+          # Empty once the secret is deleted; npm then uses trusted publishing.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm publish --provenance --access public
       - uses: softprops/action-gh-release@v2
         with:
