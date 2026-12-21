@@ -60,6 +60,7 @@ The WebAssembly build is 4.6 MB, 1.4 MB gzipped.
 | `importer/` | Turns Excel workbooks (`.xlsx`, `.xls`) into `.grid` workbooks. The engine itself never reads Excel files. |
 | `tools/grid-dump/` | Prints what is inside a `.grid` file. |
 | `tools/wire-fixtures/` | Writes the byte fixtures that pin the wire format. |
+| `tools/private-scan/` | The check that keeps keys, private paths and private names out of the repository. |
 | `docs/` | The `.grid` file format and the wire format. |
 | `FORMULAS.md` | How every formula function behaves. |
 
