@@ -9,6 +9,15 @@ permissions:
   contents: read
 
 jobs:
+  private-scan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/private-scan/scan.mjs
+
   rust:
     runs-on: ubuntu-24.04
     steps:
