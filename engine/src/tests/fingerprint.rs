@@ -7,6 +7,7 @@
 use std::fmt::Write;
 
 use crate::names::Owner;
+use crate::same::same_input;
 use crate::*;
 
 pub(crate) fn fingerprint(doc: &mut Document) -> String {
@@ -146,6 +147,26 @@ fn value(v: &Value, out: &mut String) {
                     table.field_width(field.id),
                     table.field_validation(field.id)
                 );
+            }
+            // R239: every calculated cell has its field's formula, whatever
+            // was done, undone or redone. Every fuzz takes this print.
+            for (field, formula) in table.field_formulas() {
+                let _ = write!(out, "formula {} ", field.0);
+                match formula {
+                    Input::Formula(formula) => {
+                        let _ = write!(out, "{:?};", formula.tree());
+                    }
+                    other => panic!("a calculated field holds {other:?}"),
+                }
+                for row in 0..table.row_count() {
+                    let cell = table.get(row, field).expect("the field is there");
+                    assert!(
+                        same_input(&cell.input, formula),
+                        "row {row} of the calculated field {} holds {:?}, not {formula:?}",
+                        field.0,
+                        cell.input
+                    );
+                }
             }
             for filter in table.filters() {
                 let _ = write!(out, "filter {} {:?} {:?};", filter.field.0, filter.op, filter.value);

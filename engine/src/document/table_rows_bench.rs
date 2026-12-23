@@ -1,4 +1,6 @@
 //! R240: what a change to a Table's rows costs, and how big its record is.
+//! R239: the same with a calculated field, and what setting one costs, next to
+//! a formula in each cell.
 //! See `benches/table_rows.rs`.
 
 use std::time::Instant;
@@ -41,8 +43,9 @@ fn apply(engine: &mut Engine, operations: Vec<Operation>) -> (Changes, f64) {
 }
 
 /// Orders (Qty, Paid, Note, Total) with this many rows, and `=SUM(Orders[Total])`
-/// in another block; with formulas, Total is `=[@Qty]*Rates!$A$1` in every row.
-fn example(rows: usize, formulas: bool) -> (Engine, Address) {
+/// in another block; Total is `=[@Qty]*Rates!$A$1` in every row, or plain.
+/// The third answer is the Rates block.
+fn example(rows: usize, total: Total) -> (Engine, Address, BlockId) {
     let mut doc = Document::new();
     let data = doc.keys.intern(DATA);
     let mut engine = Engine::over_for_bench(doc, crate::shapes::shaped(), clock);
@@ -83,18 +86,54 @@ fn example(rows: usize, formulas: bool) -> (Engine, Address) {
         },
     ];
     let made = apply(&mut engine, setup).0.made;
-    let crate::transaction::Made::Block(orders) = made[0] else {
-        panic!("a block")
+    let [
+        crate::transaction::Made::Block(orders),
+        crate::transaction::Made::Block(rates),
+    ] = made[..]
+    else {
+        panic!("two blocks")
     };
     let at = place(orders);
-    if formulas {
-        let filled = (0..rows as u32).map(|row| Operation::SetFormula {
-            at: at.clone().then(Step::Field(TOTAL, row)),
-            text: "=[@Qty]*Rates!$A$1".into(),
-        });
-        apply(&mut engine, filled.collect());
+    apply(&mut engine, total.set(&at, rows, "=[@Qty]*Rates!$A$1"));
+    (engine, at, rates)
+}
+
+/// What Total holds.
+#[derive(Clone, Copy, PartialEq)]
+enum Total {
+    Plain,
+    /// A formula in each cell.
+    Cells,
+    /// A calculated field (R239).
+    Calculated,
+}
+
+impl Total {
+    fn name(self) -> &'static str {
+        match self {
+            Total::Plain => "no",
+            Total::Cells => "in each cell",
+            Total::Calculated => "calculated field",
+        }
     }
-    (engine, at)
+
+    /// The operations that give every row this formula.
+    fn set(self, table: &Address, rows: usize, text: &str) -> Vec<Operation> {
+        match self {
+            Total::Plain => Vec::new(),
+            Total::Cells => (0..rows as u32)
+                .map(|row| Operation::SetFormula {
+                    at: table.clone().then(Step::Field(TOTAL, row)),
+                    text: text.into(),
+                })
+                .collect(),
+            Total::Calculated => vec![Operation::SetFieldFormula {
+                table: table.clone(),
+                field: TOTAL,
+                text: Some(text.into()),
+            }],
+        }
+    }
 }
 
 fn cases(table: &Address, rows: usize) -> Vec<(&'static str, Operation)> {
@@ -156,36 +195,92 @@ fn median(mut times: Vec<f64>) -> f64 {
     times[times.len() / 2]
 }
 
+/// Applies, undoes and redoes the operations, and prints the row for them.
+/// The document is as it was afterwards.
+fn measure(engine: &mut Engine, label: &str, operations: &[Operation]) {
+    let (mut applied, mut undone, mut redone, mut size) = (vec![], vec![], vec![], 0);
+    for _ in 0..RUNS {
+        let (changes, ms) = apply(engine, operations.to_vec());
+        applied.push(ms);
+        size = changes.record.len();
+        let undo = Request::Undo(changes.record.clone());
+        let (reply, ms) = send(engine, &undo);
+        assert!(matches!(reply, Reply::Undo(Ok(_))));
+        undone.push(ms);
+        let (reply, ms) = send(engine, &Request::Redo(changes.record));
+        assert!(matches!(reply, Reply::Redo(Ok(_))));
+        redone.push(ms);
+        send(engine, &undo);
+    }
+    println!(
+        "| {label} | {:.1} | {:.1} | {:.1} | {size} |",
+        median(applied),
+        median(undone),
+        median(redone)
+    );
+}
+
+/// The file's size without results.
+fn saved(engine: &mut Engine) -> usize {
+    match send(engine, &Request::Save(false)).0 {
+        Reply::Save(Ok(saved)) => saved.bytes.len(),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// Setting and changing the formula of every row (R239), and a line inserted
+/// in the Grid it reads.
+fn formula_cases(rows: usize, total: Total) {
+    let label = |what: &str| format!("{rows} | {} | {what}", total.name());
+    let (mut engine, table, rates) = example(rows, Total::Plain);
+    let set = total.set(&table, rows, "=[@Qty]*Rates!$A$1");
+    measure(&mut engine, &label("set in an empty field"), &set);
+    let typed = (0..rows as u32)
+        .map(|row| Operation::SetValue {
+            at: table.clone().then(Step::Field(TOTAL, row)),
+            value: Value::number(f64::from(row) + 0.5),
+        })
+        .collect();
+    let (typed, _) = apply(&mut engine, typed);
+    measure(&mut engine, &label("set over typed values"), &set);
+    send(&mut engine, &Request::Undo(typed.record));
+    apply(&mut engine, set);
+    let change = total.set(&table, rows, "=[@Qty]*Rates!$A$1+1");
+    measure(&mut engine, &label("change the formula"), &change);
+    let lines = Operation::InsertLines {
+        block: rates,
+        axis: crate::lines::Axis::Rows,
+        at: 0,
+        count: 3,
+    };
+    measure(&mut engine, &label("insert 3 lines in the Grid it reads"), &[lines]);
+}
+
 /// Runs the Table rows benchmark.
 pub fn main() {
     println!("| Rows | Formulas | Operation | Apply ms | Undo ms | Redo ms | Record bytes |");
     println!("| --- | --- | --- | --- | --- | --- | --- |");
+    let mut files = Vec::new();
     for rows in [1_000usize, 10_000] {
-        for formulas in [false, true] {
-            let (mut engine, table) = example(rows, formulas);
+        for total in [Total::Plain, Total::Cells, Total::Calculated] {
+            let (mut engine, table, _) = example(rows, total);
+            files.push((rows, total, saved(&mut engine)));
             for (name, operation) in cases(&table, rows) {
-                let (mut applied, mut undone, mut redone, mut size) = (vec![], vec![], vec![], 0);
-                for _ in 0..RUNS {
-                    let (changes, ms) = apply(&mut engine, vec![operation.clone()]);
-                    applied.push(ms);
-                    size = changes.record.len();
-                    let undo = Request::Undo(changes.record.clone());
-                    let (reply, ms) = send(&mut engine, &undo);
-                    assert!(matches!(reply, Reply::Undo(Ok(_))));
-                    undone.push(ms);
-                    let (reply, ms) = send(&mut engine, &Request::Redo(changes.record));
-                    assert!(matches!(reply, Reply::Redo(Ok(_))));
-                    redone.push(ms);
-                    send(&mut engine, &undo);
-                }
-                println!(
-                    "| {rows} | {} | {name} | {:.1} | {:.1} | {:.1} | {size} |",
-                    if formulas { "yes" } else { "no" },
-                    median(applied),
-                    median(undone),
-                    median(redone)
+                measure(
+                    &mut engine,
+                    &format!("{rows} | {} | {name}", total.name()),
+                    &[operation],
                 );
             }
+            if total != Total::Plain {
+                formula_cases(rows, total);
+            }
         }
+    }
+    println!();
+    println!("| Rows | Formulas | File bytes |");
+    println!("| --- | --- | --- |");
+    for (rows, total, bytes) in files {
+        println!("| {rows} | {} | {bytes} |", total.name());
     }
 }

@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use crate::address::{Address, Root, Step};
 use crate::document::{BlockId, Document, NAME};
 use crate::error::EngineError;
+use crate::field_formulas::FieldFormulaEntry;
 use crate::functions::Functions;
 use crate::grid::{Grid, Removed};
 use crate::limits::{GRID_COLUMNS, GRID_ROWS};
@@ -114,7 +115,9 @@ impl Document {
         let (mut blocks, mut names) = (BTreeMap::new(), BTreeMap::new());
         for entry in &record.entries {
             let root = match entry {
-                Entry::Slot { at, .. } | Entry::Rows(RowsEntry { at, .. }) => Some(at.root),
+                Entry::Slot { at, .. }
+                | Entry::Rows(RowsEntry { at, .. })
+                | Entry::FieldFormula(FieldFormulaEntry { at, .. }) => Some(at.root),
                 Entry::Block { id, .. } => Some(Root::Block(*id)),
                 Entry::Named { id, .. } => Some(Root::Name(*id)),
                 Entry::Lines { block, .. } | Entry::LineLook { block, .. } | Entry::LineValidation { block, .. } => {
@@ -177,7 +180,7 @@ impl Document {
         match entry {
             Entry::Slot { at, key, before, after } => {
                 let (from, to) = sides(before, after, forward);
-                if check && !same_option(self.peek(at).as_ref(), from, same_slot) {
+                if check && !same_option(self.recorded(at).as_ref(), from, same_slot) {
                     return mismatch;
                 }
                 // A block's `_name` takes its name: it has to be free (R105).
@@ -389,6 +392,7 @@ impl Document {
                 self.play_line_validation(*block, *axis, *line, sides, check)
             }
             Entry::Rows(entry) => self.play_rows(entry, forward, check),
+            Entry::FieldFormula(entry) => self.play_field_formula(entry, forward, check),
         }
     }
 

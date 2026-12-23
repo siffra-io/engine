@@ -28,8 +28,8 @@ mod calc;
 use calc::{calc_marks, calc_order, calc_shift, calc_slice, recalc_context};
 mod document;
 use document::{
-    comments, content, copy, copy_block, error, fill, fill_series, fill_text, filters, kinds, limits, locks,
-    named_styles, names, new_ids, new_ids_in_values, record, sort, table_rows, transaction,
+    comments, content, copy, copy_block, error, field_formulas, fill, fill_series, fill_text, filters, kinds, limits,
+    locks, named_styles, names, new_ids, new_ids_in_values, record, sort, table_rows, transaction,
 };
 pub mod entry;
 mod file;

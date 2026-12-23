@@ -717,7 +717,7 @@ fn r199_save_and_open_go_over_the_wire() {
     };
     assert_eq!(
         (info.major, info.minor, info.results, info.kept, info.at_risk),
-        (0, 8, 0, 0, 0)
+        (0, 9, 0, 0, 0)
     );
     let Reply::Save(Ok(again)) = page.send(Request::Save(false)) else {
         panic!("save again");

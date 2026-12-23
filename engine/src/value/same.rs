@@ -29,7 +29,7 @@ pub(crate) fn same_option<T>(a: Option<&T>, b: Option<&T>, same: impl Fn(&T, &T)
     }
 }
 
-fn same_input(a: &Input, b: &Input) -> bool {
+pub(crate) fn same_input(a: &Input, b: &Input) -> bool {
     match (a, b) {
         (Input::Formula(a), Input::Formula(b)) => {
             if a.same_tree(b) {
@@ -41,6 +41,7 @@ fn same_input(a: &Input, b: &Input) -> bool {
             x == y
         }
         (Input::Value(a), Input::Value(b)) => same_value(a, b),
+        (Input::Text(a), Input::Text(b)) => a == b,
         _ => false,
     }
 }
@@ -107,6 +108,7 @@ fn same_table(a: &Table, b: &Table) -> bool {
             && a.field_style(f.id) == b.field_style(g.id)
             && a.field_width(f.id) == b.field_width(g.id)
             && a.field_validation(f.id) == b.field_validation(g.id)
+            && same_option(a.field_formula(f.id), b.field_formula(g.id), same_input)
     });
     fields_same
         && same_filters(a.filters(), b.filters())

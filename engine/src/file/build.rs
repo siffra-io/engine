@@ -347,7 +347,19 @@ pub(crate) fn compile_at(
             }
             Value::Table(table) => {
                 let table = Shared::make_mut(table);
-                let fields: Vec<_> = table.fields().iter().map(|field| field.id).collect();
+                // R239: a calculated field's text once, for all its cells.
+                let formulas: Vec<_> = table
+                    .field_formulas()
+                    .map(|(field, input)| (field, input.clone()))
+                    .collect();
+                for (field, input) in formulas {
+                    let mut inner = Slot { input, ..Slot::empty() };
+                    let first = at.clone().then(Step::Field(field, 0));
+                    compile_at(doc, &mut inner, &first, functions)?;
+                    table.set_field_formula(field, Some(inner.input))?;
+                }
+                let plain = |field: &crate::table::FieldId| table.field_formula(*field).is_none();
+                let fields: Vec<_> = table.fields().iter().map(|field| field.id).filter(plain).collect();
                 for row in 0..table.row_count() {
                     for &field in &fields {
                         let Some(mut inner) = table.get(row, field).cloned() else {

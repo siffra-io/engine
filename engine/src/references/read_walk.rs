@@ -172,7 +172,8 @@ impl Document {
                 copy.map(Value::from)
             }
             Value::Table(table) => {
-                let mut copy = None;
+                // A result has no formulas, a field's own included (R239).
+                let mut copy = table.field_formulas().next().map(|_| (**table).clone().uncalculated());
                 for row in 0..table.row_count() {
                     for field in table.fields() {
                         let Some(slot) = table.get(row, field.id) else { continue };

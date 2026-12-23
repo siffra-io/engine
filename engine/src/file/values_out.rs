@@ -34,6 +34,9 @@ pub(crate) const T_GRID: u8 = 15;
 pub(crate) const T_RECORD: u8 = 16;
 /// Tags from here up carry their length (R195, F5).
 pub(crate) const T_SIZED: u8 = 64;
+/// A Table with calculated fields (R239): what `T_TABLE` holds, then the
+/// fields' formulas.
+pub(crate) const T_CALCULATED_TABLE: u8 = 64;
 
 /// What writes slots: the document (for key spellings and printing
 /// formulas), the texts, and the root a formula is printed for.
@@ -153,7 +156,26 @@ impl Writer<'_> {
                     }
                 }
             }
-            Value::Table(table) => self.table(out, table),
+            Value::Table(table) if table.field_formulas().next().is_some() => {
+                out.u8(T_CALCULATED_TABLE);
+                let mut inner = FileWriter::default();
+                self.table(&mut inner, table);
+                inner.count(table.field_formulas().count());
+                for (field, input) in table.field_formulas() {
+                    inner.var(field.0.into());
+                    let text = match input {
+                        Input::Formula(formula) => self.formula_text(formula.tree(), (0, 0)),
+                        Input::Text(text) => text.clone(),
+                        Input::Value(_) => String::new(),
+                    };
+                    self.texts.text(&mut inner, &text);
+                }
+                out.blob(&inner.bytes);
+            }
+            Value::Table(table) => {
+                out.u8(T_TABLE);
+                self.table(out, table);
+            }
             Value::Grid(grid) => grid_lines(out, grid),
         }
     }
@@ -208,8 +230,9 @@ impl Writer<'_> {
         }
     }
 
+    /// A Table's fields, rows and filters. A calculated cell is Empty: its
+    /// formula is the field's (R239).
     fn table(&mut self, out: &mut FileWriter, table: &Table) {
-        out.u8(T_TABLE);
         out.var(table.next_field().into());
         let fields = table.fields();
         out.count(fields.len());
@@ -225,8 +248,8 @@ impl Writer<'_> {
             out.var(table.row_style(row).map_or(0, |id| u64::from(id.0) + 1));
             out.var(table.row_height(row).map_or(0, |units| u64::from(units) + 1));
             for field in fields {
-                match table.get(row, field.id) {
-                    Some(slot) => self.slot(out, slot),
+                match table.kept(row, field.id) {
+                    Some(slot) => self.slot(out, &slot),
                     None => out.u8(T_EMPTY),
                 }
             }

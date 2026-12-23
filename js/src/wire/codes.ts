@@ -52,6 +52,8 @@ export const kind = {
   table: 12,
   emptyGrid: 13,
   formula: 14,
+  /** R239: a Table with calculated fields. */
+  calculatedTable: 15,
 } as const;
 
 /** R112: a window's flags lane and an evaluate answer's flags byte. */
@@ -119,6 +121,8 @@ export const STATUSES = [
   /** R221: locking or unlocking asked by someone who isn't the owner. */
   'owner_only',
   'missing_named_style',
+  /** R239: a write to a calculated cell. */
+  'calculated_field',
 ] as const;
 export type EngineErrorName = (typeof STATUSES)[number];
 
@@ -177,6 +181,7 @@ export const OPERATIONS = [
   'add_named_style',
   'set_named_style',
   'remove_named_style',
+  'set_field_formula',
 ] as const;
 
 /** R221: who is asking; `set_access` carries the number. Locks bind `other` and `owner`. */

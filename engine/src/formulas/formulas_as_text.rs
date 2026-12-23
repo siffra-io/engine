@@ -301,12 +301,20 @@ fn value_has(value: &Value, wanted: &dyn Fn(&Slot) -> bool) -> bool {
         Value::Object(object) => object_has(object, wanted),
         Value::List(list) => list.iter().any(|slot| slot_has(slot, wanted)),
         Value::Array(array) => array.filled_cells().any(|(_, slot)| slot_has(slot, wanted)),
-        Value::Table(table) => (0..table.row_count()).any(|row| {
-            table
-                .fields()
-                .iter()
-                .any(|field| table.get(row, field.id).is_some_and(|slot| slot_has(slot, wanted)))
-        }),
+        Value::Table(table) => {
+            // R239: a calculated field's formula, with rows or without.
+            table.field_formulas().any(|(_, input)| {
+                wanted(&Slot {
+                    input: input.clone(),
+                    ..Slot::empty()
+                })
+            }) || (0..table.row_count()).any(|row| {
+                table
+                    .fields()
+                    .iter()
+                    .any(|field| table.get(row, field.id).is_some_and(|slot| slot_has(slot, wanted)))
+            })
+        }
         // A Grid never travels inside a value (R111).
         Value::Empty | Value::Literal(_) | Value::Error(_) | Value::Grid(_) | Value::Function(_) => false,
     }
@@ -352,7 +360,19 @@ fn in_value(value: &mut Value, wanted: &dyn Fn(&Slot) -> bool, change: &mut Slot
         }
         Value::Table(table) => {
             let table = Shared::make_mut(table);
-            let fields: Vec<_> = table.fields().iter().map(|field| field.id).collect();
+            // R239: a calculated field's formula once, for all its cells.
+            let formulas: Vec<_> = table
+                .field_formulas()
+                .map(|(field, input)| (field, input.clone()))
+                .collect();
+            for (field, input) in formulas {
+                let mut slot = Slot { input, ..Slot::empty() };
+                in_slot(&mut slot, wanted, change)?;
+                let formula = Some(slot.input).filter(|input| !matches!(input, Input::Value(_)));
+                table.set_field_formula(field, formula)?;
+            }
+            let plain = |field: &crate::table::FieldId| table.field_formula(*field).is_none();
+            let fields: Vec<_> = table.fields().iter().map(|field| field.id).filter(plain).collect();
             for row in 0..table.row_count() {
                 for &field in &fields {
                     let Some(mut slot) = table.get(row, field).cloned() else {

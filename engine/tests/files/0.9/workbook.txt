@@ -1,0 +1,45 @@
+version 0.9, unknown parts kept 0, at risk 0
+block 0
+  data: grid lines [] [] [(0, 6)] [(1, 255)] [] []
+    A1 Literal(Number(4.0))
+    A2 =A1*2
+    A6 look 1 rule 2 Literal(Number(1.0))
+    A7 look 3 rule 1 Literal(Number(1.0))
+    B1 Literal(Text("North"))
+    C3 =SUM(A1:A2)
+  _name: Literal(Text("January"))
+block 1
+  _name: Literal(Text("Tasks"))
+  data: Table(Table { fields: [Field { id: FieldId(0), name: "Task" }, Field { id: FieldId(1), name: "Hours" }, Field { id: FieldId(2), name: "Twice" }], rows: [Some(TableRow { cells: [Slot { input: Value(Literal(Text("Design"))), style: None, validation: None }, Slot { input: Value(Literal(Number(3.0))), style: None, validation: None }, Slot { input: Text("=[@Hours]*2"), style: None, validation: None }], style: None, height: None }), Some(TableRow { cells: [Slot { input: Value(Literal(Text("Build"))), style: None, validation: None }, Slot { input: Value(Literal(Number(5.0))), style: None, validation: None }, Slot { input: Text("=[@Hours]*2"), style: None, validation: None }], style: None, height: Some(5) }), Some(TableRow { cells: [Slot { input: Value(Literal(Text("Ship"))), style: None, validation: None }, Slot { input: Value(Literal(Number(1.5))), style: None, validation: None }, Slot { input: Text("=[@Hours]*2"), style: None, validation: None }], style: None, height: None })], order: [0, 1, 2], free: [], next_field: 3, depth: 1, field_styles: {}, field_widths: {FieldId(1): 20}, field_validations: {}, filters: [] })
+  options: List(List { items: [Slot { input: Value(Literal(Text("Base"))), style: None, validation: None }, Slot { input: Text("=January!A1+1"), style: None, validation: None }, Slot { input: Value(Literal(Duration(1.25))), style: None, validation: None }], depth: 1 })
+  grid: Array(Array { rows: 2, columns: 3, cells: {(0, 0): Slot { input: Value(Literal(Date(45123.0))), style: None, validation: None }, (1, 2): Slot { input: Text("=January!A2"), style: None, validation: None }}, depth: 1, blank: Slot { input: Value(Empty), style: None, validation: None }, row_styles: {}, column_styles: {} })
+  nested: Object(Object { entries: [("deep", Slot { input: Text("=Tasks.total*3"), style: None, validation: None }), ("flag", Slot { input: Value(Literal(Boolean(false))), style: None, validation: None }), ("styled", Slot { input: Value(Literal(Time(0.5))), style: Some(StyleId(2)), validation: Some(ValidationId(1)) })], depth: 1 })
+  total: Some(Text("=SUM(Tasks[Hours])"))
+  based: look 4 Literal(Number(7.0))
+  broken: Error(ErrorValue { kind: Value, origin: Some(Address { root: Block(BlockId(1)), path: [] }), addresses: [], reason: Some(Reason { code: "custom_reason", function: None, argument: 0, values: [Number(3.0), Text("x")], received: None }) })
+  _locked: Literal(Boolean(true))
+name 0 "Rate": Literal(Number(0.2))
+name 1 "Doubled": Some(Text("=Rate*2"))
+sheet 0 "Plan"
+sheet 1 "Notes" hidden colour "#C4470B"
+sheet 2 "Rates" locked
+comment 1 at Reference { target: Address { root: Block(BlockId(0)), path: [Key(Key("data")), Cell(0, 0)] }, range: None, deleted: false }: Object { entries: [("messages", Slot { input: Value(List(List { items: [Slot { input: Value(Object(Object { entries: [("content", Slot { input: Value(Literal(Text("Check this"))), style: None, validation: None }), ("person", Slot { input: Value(Literal(Text("Siffra"))), style: None, validation: None }), ("timestamp", Slot { input: Value(Literal(DateTime(1000000000000.0))), style: None, validation: None })], depth: 1 })), style: None, validation: None }], depth: 2 })), style: None, validation: None })], depth: 3 }
+named style 1 "Input": look 1
+named style 2 "Old": look 2, removed
+settings: Object { entries: [("colors", Slot { input: Value(List(List { items: [Slot { input: Value(Literal(Text("#2B59F0"))), style: None, validation: None }, Slot { input: Value(Literal(Text("#C4470B"))), style: None, validation: None }], depth: 1 })), style: None, validation: None }), ("font", Slot { input: Value(Literal(Text("Geist"))), style: None, validation: None }), ("size", Slot { input: Value(Literal(Number(13.0))), style: None, validation: None }), ("table_look", Slot { input: Value(Object(Object { entries: [("preset", Slot { input: Value(Literal(Text("Banded"))), style: None, validation: None })], depth: 1 })), style: None, validation: None })], depth: 2 }
+look 1: Look { font: None, fill: Some(PartId(1)), border: None, alignment: None, protection: None, number_format: None, based_on: None }
+look 2: Look { font: None, fill: Some(PartId(2)), border: None, alignment: None, protection: None, number_format: None, based_on: None }
+look 3: Look { font: None, fill: Some(PartId(3)), border: None, alignment: None, protection: None, number_format: None, based_on: None }
+look 4: Look { font: Some(PartId(1)), fill: None, border: None, alignment: None, protection: None, number_format: None, based_on: Some(NamedStyleId(1)) }
+rule 1: Object { entries: [("n", Slot { input: Value(Literal(Number(0.0))), style: None, validation: None })], depth: 1 }
+rule 2: Object { entries: [("n", Slot { input: Value(Literal(Number(1.0))), style: None, validation: None })], depth: 1 }
+result Address { root: Block(BlockId(0)), path: [Key(Key("data")), Cell(1, 0)] }: Literal(Number(8.0)) stale false
+result Address { root: Block(BlockId(0)), path: [Key(Key("data")), Cell(2, 2)] }: Error(ErrorValue { kind: Name, origin: Some(Address { root: Block(BlockId(0)), path: [Key(Key("data")), Cell(2, 2)] }), addresses: [], reason: Some(Reason { code: "unknown_name", function: None, argument: 0, values: [Text("SUM")], received: None }) }) stale false
+result Address { root: Block(BlockId(1)), path: [Key(Key("data")), Field(FieldId(2), 0)] }: Literal(Number(6.0)) stale false
+result Address { root: Block(BlockId(1)), path: [Key(Key("data")), Field(FieldId(2), 1)] }: Literal(Number(10.0)) stale false
+result Address { root: Block(BlockId(1)), path: [Key(Key("data")), Field(FieldId(2), 2)] }: Literal(Number(3.0)) stale false
+result Address { root: Block(BlockId(1)), path: [Key(Key("options")), Item(1)] }: Literal(Number(5.0)) stale false
+result Address { root: Block(BlockId(1)), path: [Key(Key("grid")), Element(1, 2)] }: Literal(Number(8.0)) stale false
+result Address { root: Block(BlockId(1)), path: [Key(Key("nested")), Key(Key("deep"))] }: Error(ErrorValue { kind: Name, origin: Some(Address { root: Block(BlockId(1)), path: [Key(Key("total"))] }), addresses: [], reason: Some(Reason { code: "unknown_name", function: None, argument: 0, values: [Text("SUM")], received: None }) }) stale false
+result Address { root: Block(BlockId(1)), path: [Key(Key("total"))] }: Error(ErrorValue { kind: Name, origin: Some(Address { root: Block(BlockId(1)), path: [Key(Key("total"))] }), addresses: [], reason: Some(Reason { code: "unknown_name", function: None, argument: 0, values: [Text("SUM")], received: None }) }) stale false
+result Address { root: Name(NameId(1)), path: [] }: Literal(Number(0.4)) stale false

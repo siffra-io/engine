@@ -1,7 +1,8 @@
 //! The graph against a reference. Random edits to two Grids (values,
 //! formulas in a few shapes, fills down and across with a step, clears,
 //! cycles, whole columns and rows, reads from another block, line inserts
-//! and deletes, undo); after
+//! and deletes, undo), and to a Table with a calculated field that reads them
+//! (R239): its formula set, changed and removed, rows added and deleted. After
 //! each one:
 //!
 //! - the readers the graph gives for random cells and areas are exactly the
@@ -21,6 +22,7 @@ use crate::graph::{Dependent, Filing, Lane, Rect};
 use crate::lines::Axis;
 use crate::read::Context;
 use crate::slot::Slot;
+use crate::table::{FieldId, Table};
 use crate::transaction::{Operation, Transaction};
 use crate::value::Value;
 
@@ -181,7 +183,53 @@ pub(super) fn compare_results(doc: &Document, seed: u64, step: u64) {
     }
 }
 
-fn run(seed: u64, steps: u64) {
+/// One change to the Table at `table`: its field Total's formula set or
+/// removed, rows added or deleted, or a Qty set (R239).
+fn table_operation(random: &mut Random, doc: &Document, table: &Address) -> Operation {
+    let rows = match doc.peek(table).as_ref().and_then(Slot::value) {
+        Some(Value::Table(now)) => now.row_count() as u64,
+        _ => 0,
+    };
+    let table = table.clone();
+    match random.below(8) {
+        0..=2 => {
+            let (row, column) = (random.below(ROWS) + 1, letter(random.below(COLUMNS)));
+            Operation::SetFieldFormula {
+                table,
+                field: FieldId(1),
+                text: Some(match random.below(5) {
+                    0 => format!("=[@Qty]*Sheet!{column}{row}"),
+                    1 => format!("=TESTSUM(Sheet!A{row}:B{})", row + 2),
+                    2 => format!("=Other!$A${row}+[@Qty]"),
+                    3 => format!("=TESTSUM(Sheet!{column}:{column})"),
+                    _ => "=TESTSUM(Orders[Qty])".to_string(),
+                }),
+            }
+        }
+        3 => Operation::SetFieldFormula {
+            table,
+            field: FieldId(1),
+            text: None,
+        },
+        4 | 5 => Operation::InsertRows {
+            table,
+            at: random.below(rows + 1) as usize,
+            rows: vec![vec![Slot::new(Value::number(random.below(9) as f64)), Slot::empty()]],
+        },
+        6 => Operation::DeleteRows {
+            table,
+            at: 0,
+            count: random.below(rows + 1).max(1) as usize,
+        },
+        _ => Operation::SetValue {
+            at: table.then(Step::Field(FieldId(0), random.below(rows) as u32)),
+            value: Value::number(random.below(9) as f64),
+        },
+    }
+}
+
+/// Answers how many transactions touched the Table (R239).
+fn run(seed: u64, steps: u64) -> u64 {
     let mut random = Random(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
     let mut s = Sheet::new();
     let other = s.doc.add_block();
@@ -194,16 +242,25 @@ fn run(seed: u64, steps: u64) {
         other,
         data: s.doc.keys.intern(DATA),
     };
+    let orders = s.doc.add_block();
+    s.doc.set_block_name(orders, "Orders").unwrap();
+    s.doc
+        .set_property(orders, DATA, Slot::new(Table::new(&["Qty", "Total"]).unwrap().into()))
+        .unwrap();
+    let table = Address::block(orders).then(Step::Key(world.data));
+    let mut calculated = 0;
     s.recalc();
     let mut records = Vec::new();
     let mut moved = 0;
     for step in 0..steps {
         let block = if random.chance(85) { world.sheet } else { world.other };
         let (row, column) = (random.below(ROWS), random.below(COLUMNS));
-        let kind = random.below(100);
+        let kind = random.below(110);
         let mut operations = Vec::new();
         let mut lines = false;
-        if kind < 25 {
+        if kind >= 100 {
+            operations.push(table_operation(&mut random, &s.doc, &table));
+        } else if kind < 25 {
             operations.push(Operation::SetValue {
                 at: world.cell(block, row, column),
                 value: Value::number(random.below(9) as f64),
@@ -255,6 +312,7 @@ fn run(seed: u64, steps: u64) {
             && let Ok(applied) = s.doc.apply(Transaction::new(operations), &s.functions)
         {
             moved += usize::from(lines);
+            calculated += u64::from(kind >= 100);
             records.push(applied.record);
             if records.len() > 20 {
                 records.remove(0);
@@ -273,6 +331,7 @@ fn run(seed: u64, steps: u64) {
         }
     }
     assert!(steps < 100 || moved > 0, "seed {seed}: no line change went through");
+    calculated
 }
 
 #[test]
@@ -282,9 +341,16 @@ fn the_graph_matches_a_plain_scan_and_a_full_rebuild() {
         .and_then(|s| s.parse().ok())
         .unwrap_or(4_000);
     let per = 500;
-    for seed in 0..total.div_ceil(per) {
-        run(seed + 1, per.min(total - seed * per));
+    let calculated: u64 = (0..total.div_ceil(per))
+        .map(|seed| run(seed + 1, per.min(total - seed * per)))
+        .sum();
+    if total > 4_000 {
+        eprintln!("graph fuzz: {total} steps, {calculated} transactions touching a calculated field, 0 mismatches");
     }
+    assert!(
+        calculated * 50 > total,
+        "too few touched a calculated field: {calculated}"
+    );
 }
 
 /// Redoing a row insert keeps a moved formula in the graph: a formula that

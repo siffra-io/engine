@@ -379,7 +379,7 @@ fn r227_the_file_keeps_named_styles_bases_and_the_id_counter() {
     let nsty = framed.chunks.iter().find(|chunk| &chunk.tag == b"NSTY").unwrap();
     assert!(nsty.must());
     let (mut opened, _, info) = open(&saved.bytes, &functions).unwrap();
-    assert_eq!((info.major, info.minor), (0, 8));
+    assert_eq!((info.major, info.minor), (0, 9));
     opened.recalc(&functions);
     assert_eq!(fingerprint(&mut opened), fingerprint(page.engine.document_mut()));
     assert_eq!(opened.styles().look(own).unwrap().based_on, Some(named));

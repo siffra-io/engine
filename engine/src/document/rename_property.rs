@@ -176,11 +176,25 @@ impl Document {
     /// it has once the key is renamed.
     fn renamed_readers(&mut self, rename: &Rename) -> Result<Vec<(Address, Node)>, EngineError> {
         let mut out = Vec::new();
-        for reader in self.formula_slots() {
-            let Some(formula) = self.formula_at(&reader) else {
+        let mut readers = self.formula_slots();
+        readers.extend(self.rowless_fields());
+        for reader in readers {
+            let Some(formula) = self.formula_to_rewrite(&reader) else {
                 continue;
             };
-            let mut change = |reference: &FormulaRef| Ok(self.renamed_reference(rename, reference, &reader));
+            // R239: a calculated field has one formula for every row, so it
+            // doesn't follow a key renamed inside one row's cell.
+            let calculated = self.field_formula_over(&reader).is_some();
+            let one_row = |reference: &FormulaRef| {
+                let same_row = |step: &RefStep| matches!(step, RefStep::Here(_) | RefStep::HereName(_));
+                calculated && reference.path.iter().any(same_row)
+            };
+            let mut change = |reference: &FormulaRef| {
+                if one_row(reference) {
+                    return Ok(None);
+                }
+                Ok(self.renamed_reference(rename, reference, &reader))
+            };
             if let Some(node) = formula.tree().map_references(&mut change)? {
                 out.push((rename.moved(&reader).unwrap_or(reader), node));
             }

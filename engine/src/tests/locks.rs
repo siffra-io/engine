@@ -729,7 +729,7 @@ fn r223_the_file_keeps_both_locks_and_an_open_starts_as_the_owner() {
     // One sheet, its id, bit 2.
     assert_eq!(shet.raw().unwrap(), [1, two.0 as u8, 4]);
     let (mut opened, _, info) = open(&saved.bytes, &functions).unwrap();
-    assert_eq!((info.major, info.minor), (0, 8));
+    assert_eq!((info.major, info.minor), (0, 9));
     opened.recalc(&functions);
     assert_eq!(fingerprint(&mut opened), fingerprint(page.engine.document_mut()));
     assert!(opened.block_locked(block));

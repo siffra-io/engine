@@ -425,6 +425,9 @@ impl Document {
         // R55: every formula reference into the Grid, and every formula in it.
         let places: Vec<usize> = now.iter().map(|(index, _)| *index).collect();
         let formulas = self.shift_formulas(block, axis, shift, Some(now.into_iter().map(|(_, at)| at).collect()))?;
+        // R239: a calculated field with no rows has no cell in the graph.
+        let rowless = self.rowless_fields();
+        let rowless = self.shift_formulas(block, axis, shift, Some(rowless))?;
         // Those that wait are only checked: an insert must not push one past
         // the edge. What a delete makes of one that reads deleted lines
         // is kept as it was, for undo.
@@ -458,6 +461,10 @@ impl Document {
         for (index, at, node) in formulas {
             let formula = self.intern(node);
             rewritten.push((places[index], formula.clone()));
+            self.replace_formula(&at, formula)?;
+        }
+        for (_, at, node) in rowless {
+            let formula = self.intern(node);
             self.replace_formula(&at, formula)?;
         }
         let waiting = self.waiting_shift(block, data, axis, shift);
@@ -532,7 +539,9 @@ impl Document {
         let data = self.keys.intern(DATA);
         let mut changed = Vec::new();
         for (index, at) in slots.into_iter().enumerate() {
-            let Some(formula) = self.formula_at(&at) else { continue };
+            let Some(formula) = self.formula_to_rewrite(&at) else {
+                continue;
+            };
             let old = origin(&at);
             let mut new = old;
             if at.root == Root::Block(block)

@@ -41,6 +41,7 @@ use crate::object::Object;
 use crate::parse::Compiler;
 use crate::shared::{Shared, WeakShared};
 use crate::slot::{Input, Slot};
+use crate::table::Table;
 use crate::value::Value;
 
 /// Every compiled tree in a document, kept once by content (R56). It holds
@@ -222,15 +223,50 @@ impl Document {
         }
     }
 
-    /// Puts a formula into the slot at `at`, which holds one already.
+    /// The formula to rewrite at `at`: the one in the slot, or a calculated
+    /// field's when `at` is one `rowless_fields` gave (R239).
+    pub(crate) fn formula_to_rewrite(&self, at: &Address) -> Option<Formula> {
+        self.formula_at(at).or_else(|| match self.field_formula_over(at)? {
+            Input::Formula(formula) => Some(formula.clone()),
+            _ => None,
+        })
+    }
+
+    /// Puts a formula into the slot at `at`, which holds one already. For a
+    /// calculated cell it rewrites the field (R239).
     pub(crate) fn replace_formula(&mut self, at: &Address, formula: Formula) -> Result<(), EngineError> {
+        if self.field_formula_over(at).is_some() {
+            return self.replace_field_formula(at, formula);
+        }
         // A follow-on change: it goes into the change record (R101).
         self.tracked(at, |doc| doc.put_formula(at, formula))
     }
 
     fn put_formula(&mut self, at: &Address, formula: Formula) -> Result<(), EngineError> {
+        self.update_at(at, |slot| slot.input = Input::Formula(formula))?;
+        self.edited(at);
+        Ok(())
+    }
+
+    /// Changes the Table at `at` where it is, and tells the calculation
+    /// nothing.
+    pub(crate) fn change_table_in_place<R>(
+        &mut self,
+        at: &Address,
+        change: impl FnOnce(&mut Table) -> Result<R, EngineError>,
+    ) -> Result<R, EngineError> {
+        let mut done = Err(EngineError::InvalidReference);
+        self.update_at(at, |slot| {
+            if let Input::Value(Value::Table(table)) = &mut slot.input {
+                done = change(Shared::make_mut(table));
+            }
+        })?;
+        done
+    }
+
+    /// Changes the slot at `at`, which is there.
+    fn update_at(&mut self, at: &Address, change: impl FnOnce(&mut Slot)) -> Result<(), EngineError> {
         let keys = self.keys.clone();
-        let set = |slot: &mut Slot| slot.input = Input::Formula(formula.clone());
         match at.root {
             Root::Block(id) => {
                 let (Some(Step::Key(first)), rest) = (at.path.first(), at.path.get(1..).unwrap_or_default()) else {
@@ -238,16 +274,14 @@ impl Document {
                 };
                 let key = keys.key(*first).ok_or(EngineError::InvalidReference)?.to_string();
                 self.block_object_mut(id)?
-                    .update(&key, |slot| update_slot(slot, rest, &keys, set))
+                    .update(&key, |slot| update_slot(slot, rest, &keys, change))
                     .ok_or(EngineError::MissingProperty)?
             }
             Root::Name(id) => match self.names.get_mut(&id).map(|item| &mut item.content) {
-                Some(Named::Value(slot)) => update_slot(slot, &at.path, &keys, set),
+                Some(Named::Value(slot)) => update_slot(slot, &at.path, &keys, change),
                 _ => Err(EngineError::MissingBlock),
             },
-        }?;
-        self.edited(at);
-        Ok(())
+        }
     }
 
     /// A name was just taken. Every unresolved reference to it binds to
@@ -263,7 +297,8 @@ impl Document {
             return;
         };
         // R80: the graph files the formulas waiting for a name under it.
-        let waiting = if self.calc.built {
+        let rowless = self.rowless_fields();
+        let mut waiting: Vec<Address> = if self.calc.built {
             let waiting = self.calc.graph.waiting_for(&folded);
             waiting
                 .into_iter()
@@ -275,8 +310,11 @@ impl Document {
         } else {
             self.formula_slots()
         };
+        waiting.extend(rowless);
         for at in waiting {
-            let Some(formula) = self.formula_at(&at) else { continue };
+            let Some(formula) = self.formula_to_rewrite(&at) else {
+                continue;
+            };
             let mut bind = |reference: &FormulaRef| -> Result<Option<FormulaRef>, EngineError> {
                 match &reference.target {
                     Target::Unresolved(text) if fold(text) == folded => Ok(Some(self.bind(reference, owner, &at))),

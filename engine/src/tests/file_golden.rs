@@ -167,6 +167,9 @@ pub(super) fn describe(doc: &mut Document, functions: &Functions) -> String {
             let _ = writeln!(out, "rule {id}: {rule:?}");
         }
     }
+    // R239 (0.9): a Table without calculated fields reads as it did before
+    // there were any.
+    out = out.replace(" field_formulas: {},", "");
     let mut results: Vec<String> = doc
         .formula_slots()
         .into_iter()
@@ -230,6 +233,14 @@ fn this_version() -> Vec<(&'static str, Vec<u8>)> {
         // R236 (0.8): a Name that holds a list of Table fields.
         ("field-list", {
             let mut page = super::field_lists::named_list_page();
+            let doc = page.engine.document_mut();
+            doc.recalc(&functions);
+            save(doc, &functions, false, &KeptFile::default()).bytes
+        }),
+        // R239 (0.9): calculated fields, of a Table with rows and of one
+        // without.
+        ("calculated-fields", {
+            let mut page = super::calculated_fields::golden_page();
             let doc = page.engine.document_mut();
             doc.recalc(&functions);
             save(doc, &functions, false, &KeptFile::default()).bytes

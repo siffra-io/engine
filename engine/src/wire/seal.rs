@@ -247,6 +247,10 @@ impl Sealer {
                 self.u8(14);
                 self.rows_entry(entry);
             }
+            Entry::FieldFormula(entry) => {
+                self.u8(15);
+                self.field_formula_entry(entry);
+            }
             Entry::Settings { before, after } => {
                 self.u8(12);
                 self.object(before);

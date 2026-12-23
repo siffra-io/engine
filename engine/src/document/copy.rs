@@ -287,17 +287,35 @@ pub(crate) fn inside_grid(row: u32, column: u32, span: (u32, u32)) -> bool {
 
 /// Into a Table, by position (R149): fields from the column `at.1` on, in
 /// order; a column past the last field adds one, and a row past the last
-/// row adds one.
+/// row adds one. Calculated cells are passed over (R239).
 pub(crate) fn paste_table(table: &mut Table, at: (u32, u32), copied: &Copied) -> Result<(), EngineError> {
+    let columns = written_columns(table, at.1, copied.width)?;
     grow_table(table, at, copied)?;
-    let wanted = (at.1 + copied.width) as usize;
-    let fields: Vec<_> = table.fields()[at.1 as usize..wanted].iter().map(|f| f.id).collect();
+    let fields = table.fields();
+    let columns: Vec<_> = columns
+        .into_iter()
+        .map(|column| (column, fields[(at.1 + column) as usize].id))
+        .collect();
     for row in 0..copied.height {
-        for (column, &field) in fields.iter().enumerate() {
-            table.set((at.0 + row) as usize, field, copied.at((row, column as u32)))?;
+        for &(column, field) in &columns {
+            table.set((at.0 + row) as usize, field, copied.at((row, column)))?;
         }
     }
     Ok(())
+}
+
+/// The columns of a paste that write a Table's cells: every one but those
+/// over a calculated field. A paste with none answers `calculated_field`
+/// (R239).
+pub(crate) fn written_columns(table: &Table, at: u32, width: u32) -> Result<Vec<u32>, EngineError> {
+    let calculated = table.calculated_positions();
+    let columns: Vec<u32> = (0..width)
+        .filter(|column| !calculated.contains(&(at.saturating_add(*column) as usize)))
+        .collect();
+    if columns.is_empty() {
+        return Err(EngineError::CalculatedField);
+    }
+    Ok(columns)
 }
 
 /// Makes room in a Table for what a paste writes from `at` (R149): fields

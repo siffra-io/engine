@@ -2,6 +2,7 @@
 
 use crate::array::Array;
 use crate::error::EngineError;
+use crate::field_formulas::FieldFormulaEntry;
 use crate::filters::{FilterOp, RowFilter};
 use crate::grid::Grid;
 use crate::kinds::ErrorKind;
@@ -27,19 +28,52 @@ impl Unsealer<'_> {
     }
 
     pub(super) fn slot(&mut self, depth: usize) -> Opened<Slot> {
+        Ok(Slot {
+            input: self.input(depth)?,
+            style: self.option_u32()?.map(StyleId),
+            validation: self.option_u32()?.map(ValidationId),
+        })
+    }
+
+    fn input(&mut self, depth: usize) -> Opened<Input> {
         let depth = Self::deeper(depth)?;
-        let input = match self.u8()? {
+        Ok(match self.u8()? {
             0 => Input::Value(self.value(depth)?),
             1 => {
                 let node = self.node(depth)?;
                 Input::Formula(self.doc.intern(node))
             }
             _ => return Err(EngineError::RecordMismatch),
-        };
-        Ok(Slot {
-            input,
-            style: self.option_u32()?.map(StyleId),
-            validation: self.option_u32()?.map(ValidationId),
+        })
+    }
+
+    /// A calculated field's formula: never a value (R239).
+    fn formula(&mut self, depth: usize) -> Opened<Input> {
+        match self.input(depth)? {
+            formula @ Input::Formula(_) => Ok(formula),
+            _ => Err(EngineError::RecordMismatch),
+        }
+    }
+
+    /// A calculated field's formula before and after, and what its cells
+    /// held (R239).
+    pub(super) fn field_formula_entry(&mut self) -> Opened<FieldFormulaEntry> {
+        let at = self.address()?;
+        let field = FieldId(self.u32()?);
+        let count = self.place()?;
+        let before = if self.present()? { Some(self.formula(0)?) } else { None };
+        let after = if self.present()? { Some(self.formula(0)?) } else { None };
+        let mut held = Vec::new();
+        for _ in 0..self.count()? {
+            held.push((self.u32()?, self.input(0)?));
+        }
+        Ok(FieldFormulaEntry {
+            at,
+            field,
+            count,
+            before,
+            after,
+            held,
         })
     }
 
@@ -112,7 +146,7 @@ impl Unsealer<'_> {
                 }
                 Value::from(array)
             }
-            12 => {
+            tag @ (12 | 14) => {
                 let mut fields = Vec::new();
                 for _ in 0..self.count()? {
                     let id = FieldId(self.u32()?);
@@ -143,6 +177,13 @@ impl Unsealer<'_> {
                     table.set_field_validation(FieldId(field), Some(ValidationId(id)))?;
                 }
                 table.set_filters(self.filters(depth)?)?;
+                if tag == 14 {
+                    let mut formulas = Vec::new();
+                    for _ in 0..self.count()? {
+                        formulas.push((FieldId(self.u32()?), self.formula(depth)?));
+                    }
+                    table = table.with_field_formulas(formulas)?;
+                }
                 Value::from(table)
             }
             13 => {

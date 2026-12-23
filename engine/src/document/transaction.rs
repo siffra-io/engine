@@ -319,6 +319,13 @@ pub enum Operation {
         table: Address,
         filters: Vec<crate::filters::RowFilter>,
     },
+    /// R239: gives the field this formula, whose text every cell under it
+    /// then has, or with no text takes its formula away.
+    SetFieldFormula {
+        table: Address,
+        field: FieldId,
+        text: Option<String>,
+    },
     /// R159: renames the key at `at` in place; formulas, Names and
     /// validation rules that read it follow.
     RenameProperty {
@@ -383,6 +390,7 @@ impl Operation {
             Operation::DeleteItems { .. } => CommandKind::DeleteItems,
             Operation::SetLineValidation { .. } => CommandKind::SetLineValidation,
             Operation::SetFilters { .. } => CommandKind::SetFilters,
+            Operation::SetFieldFormula { .. } => CommandKind::SetFieldFormula,
             Operation::RenameProperty { .. } => CommandKind::RenameProperty,
             Operation::SetComment { .. } => CommandKind::SetComment,
             Operation::SetSettings { .. } => CommandKind::SetSettings,

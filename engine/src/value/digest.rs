@@ -1,7 +1,8 @@
 //! R240: a Table's rows in their order as one 64-bit number, so a change of
 //! order can tell the order it starts from without keeping the rows. It
 //! covers what `same.rs` compares: each row's style and height, and each
-//! cell's input, style and validation, everything inside it included.
+//! cell's input, style and validation, everything inside it included. A
+//! calculated cell counts as Empty, as it does in a record (R239).
 //! Results are never in it (R33).
 //!
 //! The number is made and checked by the same engine, never saved in a file.
@@ -27,12 +28,13 @@ pub(crate) fn order_digest(rows: impl Iterator<Item = u64>) -> u64 {
 /// Each row's digest, by position.
 pub(crate) fn row_digests(table: &Table) -> Vec<u64> {
     let mut formulas = FastMap::default();
+    let calculated = table.calculated_positions();
     let one = |row| {
         let mut digest = Digest {
             mix: Mix(SEED),
             formulas: &mut formulas,
         };
-        digest.row(row);
+        digest.row(row, &calculated);
         digest.mix.finish()
     };
     table.stored_rows().map(one).collect()
@@ -80,14 +82,25 @@ struct Digest<'a> {
 }
 
 impl Digest<'_> {
-    fn row(&mut self, row: &TableRow) {
+    fn row(&mut self, row: &TableRow, calculated: &[usize]) {
         self.ids(row.style.map(|id| id.0), row.height);
-        row.cells.iter().for_each(|cell| self.slot(cell));
+        for (position, cell) in row.cells.iter().enumerate() {
+            self.ids(cell.style.map(|id| id.0), cell.validation.map(|id| id.0));
+            if calculated.contains(&position) {
+                self.value(&Value::Empty);
+            } else {
+                self.input(&cell.input);
+            }
+        }
     }
 
     fn slot(&mut self, slot: &Slot) {
         self.ids(slot.style.map(|id| id.0), slot.validation.map(|id| id.0));
-        match &slot.input {
+        self.input(&slot.input);
+    }
+
+    fn input(&mut self, input: &Input) {
+        match input {
             Input::Value(value) => self.value(value),
             Input::Formula(formula) => {
                 let tree = self.tree(formula);
@@ -192,6 +205,9 @@ impl Digest<'_> {
             table.field_style(field.id).map(|id| id.0).hash(&mut self.mix);
             table.field_width(field.id).hash(&mut self.mix);
             table.field_validation(field.id).map(|id| id.0).hash(&mut self.mix);
+            if let Some(formula) = table.field_formula(field.id) {
+                self.input(formula);
+            }
         }
         self.mix.write_usize(table.filters().len());
         for filter in table.filters() {
@@ -200,6 +216,7 @@ impl Digest<'_> {
             self.value(&filter.value);
         }
         self.mix.write_usize(table.row_count());
-        table.stored_rows().for_each(|row| self.row(row));
+        let calculated = table.calculated_positions();
+        table.stored_rows().for_each(|row| self.row(row, &calculated));
     }
 }

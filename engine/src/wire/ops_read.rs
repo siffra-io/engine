@@ -357,6 +357,11 @@ fn read_operation(r: &mut ByteReader<'_>, keys: &mut KeyTable<'_>) -> Result<Ope
             table: read_some_address(r, keys)?,
             filters: read_filters(r, keys)?,
         },
+        CommandKind::SetFieldFormula => Operation::SetFieldFormula {
+            table: read_some_address(r, keys)?,
+            field: FieldId(r.u32()?),
+            text: read_optional_text(r)?.map(str::to_string),
+        },
         CommandKind::DeleteItems => Operation::DeleteItems {
             list: read_some_address(r, keys)?,
             at: read_position(r)? as usize,

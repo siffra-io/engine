@@ -6,6 +6,10 @@
 //! Every check after every step is held to a fresh recalculation, and
 //! undoing every step gives the first checks back.
 //!
+//! R239: a Table's calculated field reads both Grids. An insert leaves its
+//! results as they are, every step gives what a fresh recalculation gives,
+//! and a row added after the steps is calculated like the others.
+//!
 //! `RULE_FUZZ=<documents>` sets the number of documents (default 200).
 
 use std::collections::BTreeMap;
@@ -106,6 +110,55 @@ fn document(random: &mut Random) -> (Page, Vec<BlockId>) {
     (page, blocks)
 }
 
+/// `Sums`, a Table with two rows whose field Total is calculated from the
+/// Grids.
+fn sums(page: &mut Page, random: &mut Random) -> Address {
+    let block = page.grid("Sums", &[]);
+    let table = Address::block(block).then(Step::Key(page.data));
+    let new = Table::new(&["Qty", "Total"]).unwrap();
+    let row = |random: &mut Random| random.below(u64::from(SIZE)) + 1;
+    let text = match random.below(3) {
+        0 => format!("=Sheet!A{}+Beta!$B${}", row(random), row(random)),
+        1 => format!("=TESTSUM(Sheet!A{}:C6)+[@Qty]", row(random)),
+        _ => format!("=Beta!C{}*2", row(random)),
+    };
+    page.apply(vec![
+        Operation::SetProperty {
+            at: table.clone(),
+            slot: Slot::new(new.into()),
+        },
+        Operation::SetFieldFormula {
+            table: table.clone(),
+            field: FieldId(1),
+            text: Some(text),
+        },
+        add_row(&table),
+        add_row(&table),
+    ]);
+    table
+}
+
+fn add_row(table: &Address) -> Operation {
+    Operation::InsertRows {
+        table: table.clone(),
+        at: 0,
+        rows: vec![vec![Slot::empty(), Slot::empty()]],
+    }
+}
+
+/// What the Total of each row shows.
+fn totals(doc: &Document, table: &Address, rows: u32) -> Vec<String> {
+    (0..rows)
+        .map(|row| {
+            let at = table.clone().then(Step::Field(FieldId(1), row));
+            match doc.result(&at).map(|read| read.value) {
+                Ok(Value::Error(error)) => error.kind.model_name().to_string(),
+                other => format!("{other:?}"),
+            }
+        })
+        .collect()
+}
+
 #[test]
 fn r152_inserts_keep_every_check_and_match_a_fresh_recalculation() {
     let documents: u64 = std::env::var("RULE_FUZZ")
@@ -116,6 +169,7 @@ fn r152_inserts_keep_every_check_and_match_a_fresh_recalculation() {
     for seed in 1..=documents {
         let mut random = Random(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
         let (mut page, blocks) = document(&mut random);
+        let table = sums(&mut page, &mut random);
         let first = checks(&page, &blocks, SIZE + 3);
         let mut records = Vec::new();
         for step in 0..4 {
@@ -138,6 +192,7 @@ fn r152_inserts_keep_every_check_and_match_a_fresh_recalculation() {
             // One step in four deletes a line: then only the fresh
             // recalculation is the reference.
             let deleting = random.chance(4);
+            let summed = totals(page.engine.document(), &table, 2);
             let changes = page.apply(vec![if deleting {
                 Operation::DeleteLines {
                     block,
@@ -155,6 +210,21 @@ fn r152_inserts_keep_every_check_and_match_a_fresh_recalculation() {
             }]);
             splits += page.engine.document().validations().len() - rules;
             records.push(changes.record);
+            let now = totals(page.engine.document(), &table, 2);
+            if !deleting {
+                assert_eq!(
+                    now, summed,
+                    "seed {seed} step {step}: a calculated field after an insert"
+                );
+            }
+            let mut again = page.engine.document().clone();
+            again.invalidate();
+            again.recalc(&functions());
+            assert_eq!(
+                now,
+                totals(&again, &table, 2),
+                "seed {seed} step {step}: a calculated field"
+            );
             let after = checks(&page, &blocks, SIZE + 4 + step);
             for (&(owner, row, column), shown) in &before {
                 // A whole line's rule keeps its relative parts across the
@@ -190,6 +260,11 @@ fn r152_inserts_keep_every_check_and_match_a_fresh_recalculation() {
                 "seed {seed} step {step}: {axis:?} insert at {at} in {block:?}: stale checks {wrong:?}"
             );
         }
+        records.push(page.apply(vec![add_row(&table)]).record);
+        let now = totals(page.engine.document(), &table, 3);
+        assert_eq!(now[0], now[1], "seed {seed}: a row added after the steps");
+        // Takes the print, which checks each cell against its field.
+        super::fingerprint::fingerprint(page.engine.document_mut());
         for record in records.into_iter().rev() {
             page.send(Request::Undo(record));
         }

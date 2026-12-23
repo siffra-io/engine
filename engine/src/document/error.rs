@@ -82,6 +82,9 @@ pub enum EngineError {
     /// R225, R226: a named style id the table doesn't have, or a removed
     /// one where a live one is needed.
     MissingNamedStyle,
+    /// R239: a write to a calculated cell, whose content is its field's
+    /// formula.
+    CalculatedField,
 }
 
 impl EngineError {
@@ -121,6 +124,7 @@ impl EngineError {
             EngineError::SheetLocked => EngineErrorKind::SheetLocked,
             EngineError::OwnerOnly => EngineErrorKind::OwnerOnly,
             EngineError::MissingNamedStyle => EngineErrorKind::MissingNamedStyle,
+            EngineError::CalculatedField => EngineErrorKind::CalculatedField,
         }
     }
 }

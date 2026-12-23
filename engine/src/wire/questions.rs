@@ -10,7 +10,7 @@ use crate::formula::{Formula, Node, Target};
 use crate::functions::Functions;
 use crate::names::Named;
 use crate::read::Context;
-use crate::slot::{Slot, StyleId, ValidationId};
+use crate::slot::{Input, Slot, StyleId, ValidationId};
 use crate::styles::PartKind;
 use crate::transaction::{Operation, Transaction};
 use crate::value::Value;
@@ -139,6 +139,18 @@ impl Document {
                 Some(value @ Value::Array(_)) => (data::ARRAY, size_of(value), Vec::new()),
                 Some(value) => (data::OTHER, size_of(value), Vec::new()),
             };
+            // R239: each calculated field's formula, as its cells read it.
+            let mut field_formulas = Vec::new();
+            if let (Some(Value::Table(table)), Some(key)) = (block.get(DATA).and_then(Slot::value), self.keys.id(DATA))
+            {
+                let at = Address::block(id).then(Step::Key(key));
+                for (field, input) in table.field_formulas() {
+                    if let Input::Formula(formula) = input {
+                        let first = at.clone().then(Step::Field(field, 0));
+                        field_formulas.push((field, self.formula_text(formula, &first, functions)?));
+                    }
+                }
+            }
             outline.blocks.push(OutlineBlock {
                 id,
                 name: self.block_name(id).map(str::to_string),
@@ -161,6 +173,7 @@ impl Document {
                 locked: self.block_locked(id),
                 row_styles,
                 column_styles,
+                field_formulas,
             });
         }
         for (&id, item) in &self.names {

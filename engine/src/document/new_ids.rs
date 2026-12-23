@@ -248,6 +248,7 @@ pub(crate) fn resolve(operation: &mut Operation, made: Before) -> Result<(), Eng
         | Operation::RenameField { table, .. }
         | Operation::MoveField { table, .. }
         | Operation::SetFilters { table, .. }
+        | Operation::SetFieldFormula { table, .. }
         | Operation::RenameProperty { at: table, .. } => address(table, made),
         Operation::CopyCells { from, to, .. } | Operation::MoveCells { from, to, .. } => {
             id(from, made)?;

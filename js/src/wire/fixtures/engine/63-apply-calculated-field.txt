@@ -1,0 +1,119 @@
+apply request #63
+Apply(
+    Transaction {
+        operations: [
+            AddBlock,
+            SetProperty {
+                at: Address {
+                    root: Block(
+                        BlockId(
+                            9223372036854775808,
+                        ),
+                    ),
+                    path: [
+                        Key(
+                            "data",
+                        ),
+                    ],
+                },
+                slot: Slot {
+                    input: Value(
+                        Table(
+                            Table {
+                                fields: [
+                                    Field {
+                                        id: FieldId(
+                                            0,
+                                        ),
+                                        name: "Item",
+                                    },
+                                    Field {
+                                        id: FieldId(
+                                            1,
+                                        ),
+                                        name: "Qty",
+                                    },
+                                    Field {
+                                        id: FieldId(
+                                            2,
+                                        ),
+                                        name: "Total",
+                                    },
+                                ],
+                                rows: [],
+                                order: [],
+                                free: [],
+                                next_field: 3,
+                                depth: 1,
+                                field_styles: {},
+                                field_widths: {},
+                                field_validations: {},
+                                field_formulas: {
+                                    FieldId(
+                                        2,
+                                    ): Text(
+                                        "=1",
+                                    ),
+                                },
+                                filters: [],
+                            },
+                        ),
+                    ),
+                    style: None,
+                    validation: None,
+                },
+            },
+            InsertRows {
+                table: Address {
+                    root: Block(
+                        BlockId(
+                            9223372036854775808,
+                        ),
+                    ),
+                    path: [
+                        Key(
+                            "data",
+                        ),
+                    ],
+                },
+                at: 0,
+                rows: [
+                    [
+                        Slot {
+                            input: Value(
+                                Empty,
+                            ),
+                            style: None,
+                            validation: None,
+                        },
+                        Slot {
+                            input: Value(
+                                Empty,
+                            ),
+                            style: None,
+                            validation: None,
+                        },
+                        Slot {
+                            input: Value(
+                                Literal(
+                                    Number(
+                                        3.0,
+                                    ),
+                                ),
+                            ),
+                            style: None,
+                            validation: None,
+                        },
+                    ],
+                ],
+            },
+        ],
+    },
+)
+
+apply answer #63
+Apply(
+    Err(
+        CalculatedField,
+    ),
+)

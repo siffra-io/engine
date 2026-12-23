@@ -71,6 +71,19 @@ const ROW_FORMULAS: [&[&str]; 3] = [
     &["=[@Qty]*2", "=[@Qty]+Beta!A1", "=TESTSUM(Stock[Qty])"],
 ];
 
+/// Formulas for a calculated field (R239) that read other blocks: cells that
+/// lines and moves shift, a name not there yet, and one that doesn't read.
+const FIELD_FORMULAS: &[&str] = &[
+    "=Beta!A1+1",
+    "=TESTSUM(Alpha!A1:B4)",
+    "=TESTSUM(Beta!$A$2:C3)*2",
+    "=Later1*2",
+    "=Rates+Alpha!B2",
+    "=Delta!B2",
+    "=Gamma.score+1",
+    "=1+",
+];
+
 const NAMES: &[&str] = &["Delta", "Rates", "Later1", "Alpha", "Epsilon", "bad name!", "Beta"];
 
 /// Names for copies (R138): new ones, and some taken or refused.
@@ -161,12 +174,40 @@ impl World {
         Address::block(self.gamma).then(Step::Key(self.orders))
     }
 
+    /// Whether one of the operations sets a field's formula, or changes the
+    /// rows or a cell of a Table that has one (R239).
+    pub(super) fn touches_calculated(&self, doc: &Document, operations: &[Operation]) -> bool {
+        let has = |table: &Address| {
+            doc.peek(table)
+                .as_ref()
+                .and_then(Slot::value)
+                .is_some_and(|value| matches!(value, Value::Table(t) if t.field_formulas().next().is_some()))
+        };
+        operations.iter().any(|operation| match operation {
+            Operation::SetFieldFormula { .. } => true,
+            Operation::InsertRows { table, .. }
+            | Operation::DeleteRows { table, .. }
+            | Operation::SortRows { table, .. }
+            | Operation::ReorderRows { table, .. }
+            | Operation::DeleteFields { table, .. } => has(table),
+            Operation::SetValue { at, .. } | Operation::SetFormula { at, .. } | Operation::SetStyle { at, .. } => {
+                at.path.split_last().is_some_and(|(_, path)| {
+                    has(&Address {
+                        root: at.root,
+                        path: path.to_vec(),
+                    })
+                })
+            }
+            _ => false,
+        })
+    }
+
     /// Two to six operations on a Table's rows and cells in one transaction
     /// (R240).
     pub(super) fn row_operations(&self, random: &mut Random, doc: &Document) -> Vec<Operation> {
         (0..random.below(5) + 2)
             .map(|_| {
-                let kind = [22, 22, 23, 24, 25, 46, 47][random.below(7) as usize];
+                let kind = [22, 22, 23, 24, 25, 46, 47, 48][random.below(8) as usize];
                 self.row_operation(random, doc, kind)
             })
             .collect()
@@ -180,12 +221,13 @@ impl World {
         let table = self.tables[which].clone();
         let formulas = ROW_FORMULAS[which];
         let slot = doc.peek(&table);
-        let (rows, fields) = match slot.as_ref().and_then(Slot::value) {
+        let (rows, fields, calculated) = match slot.as_ref().and_then(Slot::value) {
             Some(Value::Table(now)) => (
                 now.row_count(),
                 now.fields().iter().map(|field| field.id).collect::<Vec<_>>(),
+                now.calculated_positions(),
             ),
-            _ => (3, vec![FieldId(0), FieldId(1)]),
+            _ => (3, vec![FieldId(0), FieldId(1)], Vec::new()),
         };
         let field = |random: &mut Random| {
             if fields.is_empty() || random.chance(15) {
@@ -204,7 +246,21 @@ impl World {
                 rows: (0..random.below(3) + 1)
                     .map(|_| {
                         let cells = if random.chance(20) { 1 } else { fields.len() };
-                        (0..cells).map(|_| table_cell(random, formulas)).collect()
+                        (0..cells)
+                            .map(|position| {
+                                let cell = table_cell(random, formulas);
+                                // R239: a calculated cell is left blank, and
+                                // now and then isn't, which is refused.
+                                if calculated.contains(&position) && !random.chance(20) {
+                                    Slot {
+                                        input: Input::Value(Value::Empty),
+                                        ..cell
+                                    }
+                                } else {
+                                    cell
+                                }
+                            })
+                            .collect()
                     })
                     .collect(),
                 table,
@@ -260,6 +316,16 @@ impl World {
                     }
                 }
             }
+            // R239: a formula set, changed or taken away.
+            48 => Operation::SetFieldFormula {
+                table,
+                field: field(random),
+                text: match random.below(6) {
+                    0 | 1 => None,
+                    2 | 3 => Some(random.pick(formulas).to_string()),
+                    _ => Some(random.pick(FIELD_FORMULAS).to_string()),
+                },
+            },
             _ => {
                 let at = table.then(Step::Field(field(random), random.below(rows as u64 + 1) as u32));
                 match random.below(6) {
@@ -294,7 +360,7 @@ impl World {
 
     pub(super) fn operation(&self, random: &mut Random, doc: &Document, kind: u64) -> Operation {
         if !self.tables.is_empty() {
-            if matches!(kind, 22..=25 | 46 | 47) {
+            if matches!(kind, 22..=25 | 46..=48) {
                 return self.row_operation(random, doc, kind);
             }
             if kind == 1 && random.chance(5) {
@@ -747,7 +813,7 @@ fn table_cell(random: &mut Random, formulas: &[&str]) -> Slot {
     }
 }
 
-pub(super) const KINDS: u64 = 48;
+pub(super) const KINDS: u64 = 49;
 
 /// Names `insert_field` and `rename_field` draw from: `qty` is `Qty` in
 /// another spelling, and the last two are refused (R25).
@@ -1076,6 +1142,16 @@ fn start_with(random: &mut Random, rich: bool) -> (Document, World) {
             text: random.pick(TABLE_FORMULAS).to_string(),
         });
     }
+    // R239: some of the Tables start with a calculated field.
+    for (table, formulas) in world.tables.iter().zip(ROW_FORMULAS) {
+        if random.chance(2) {
+            filling.push(Operation::SetFieldFormula {
+                table: table.clone(),
+                field: FieldId(2),
+                text: Some(random.pick(formulas).to_string()),
+            });
+        }
+    }
     filling.push(Operation::AddComment {
         anchor: world.cell_in(random, &doc, u64::MAX),
         message: message("first"),
@@ -1100,6 +1176,9 @@ struct Found {
     /// Applied operations on a Table's rows (R240): rows inserted, deleted,
     /// sorted and reordered, and filters set.
     rows: [u64; 5],
+    /// Applied transactions that touched a calculated field (R239): its
+    /// formula, or a row or cell of its Table.
+    calculated: u64,
     set_aside: u64,
     fresh: u64,
     filled: u64,
@@ -1113,6 +1192,7 @@ impl Found {
         self.applied += other.applied;
         self.refused += other.refused;
         self.set_aside += other.set_aside;
+        self.calculated += other.calculated;
         self.fresh += other.fresh;
         self.filled += other.filled;
         self.kinds.resize(KINDS as usize, 0);
@@ -1188,6 +1268,7 @@ fn run_kinds(seed: u64, transactions: u64, found: &mut Found, kinds_drawn: u64) 
                 _ => {}
             }
         }
+        let calculated = world.touches_calculated(&doc, &operations);
         let before = prints.last().unwrap().clone();
         let counters = doc.counters();
         let shown = format!("{operations:?}");
@@ -1196,6 +1277,7 @@ fn run_kinds(seed: u64, transactions: u64, found: &mut Found, kinds_drawn: u64) 
                 found.shown.push(shown);
                 found.applied += 1;
                 found.fresh += u64::from(fresh);
+                found.calculated += u64::from(calculated);
                 found.filled += u64::from(filling);
                 for (sum, n) in found.rows.iter_mut().zip(rows) {
                     *sum += n;
@@ -1320,7 +1402,7 @@ fn r104_random_transactions_undo_and_redo_to_the_same_document() {
         eprintln!(
             "undo fuzz: {} documents checked, {} set aside (spills feeding themselves), {} transactions applied ({} with \"new #k\", {} adding and filling a block), \
              {} refused and rolled back, operations by kind {:?}, rows inserted {}, deleted {}, sorted {}, reordered {}, \
-             filters set {}, {} mismatches",
+             filters set {}, {} transactions touching a calculated field, {} mismatches",
             found.documents,
             found.set_aside,
             found.applied,
@@ -1333,6 +1415,7 @@ fn r104_random_transactions_undo_and_redo_to_the_same_document() {
             found.rows[2],
             found.rows[3],
             found.rows[4],
+            found.calculated,
             found.mismatches.len()
         );
         for mismatch in &found.mismatches {
@@ -1354,6 +1437,11 @@ fn r104_random_transactions_undo_and_redo_to_the_same_document() {
         found.rows.iter().all(|&n| n * 20 >= documents),
         "too few of a row operation applied: {:?}",
         found.rows
+    );
+    assert!(
+        found.calculated >= documents,
+        "too few transactions touched a calculated field: {}",
+        found.calculated
     );
 }
 

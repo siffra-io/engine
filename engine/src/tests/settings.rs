@@ -167,7 +167,7 @@ fn r224_the_file_keeps_the_settings_in_their_own_chunk() {
     let sett = framed.chunks.iter().find(|chunk| &chunk.tag == b"SETT").unwrap();
     assert!(!sett.must());
     let (mut opened, _, info) = open(&saved.bytes, &functions).unwrap();
-    assert_eq!((info.major, info.minor), (0, 8));
+    assert_eq!((info.major, info.minor), (0, 9));
     opened.recalc(&functions);
     assert_eq!(fingerprint(&mut opened), fingerprint(page.engine.document_mut()));
     assert!(same(opened.settings(), &settings(&["#2B59F0", "#C4470B"])));

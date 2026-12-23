@@ -35,6 +35,8 @@ struct Tally {
     refused: u64,
     questions: [u64; 7],
     undone: u64,
+    /// Applied transactions that touched a calculated field (R239).
+    calculated: u64,
     mismatches: Vec<String>,
 }
 
@@ -262,6 +264,7 @@ fn run_one(seed: u64, transactions: u64, tally: &mut Tally) {
             operations.push(formula_inside(&mut random, engine.document(), extra));
         }
         with_new_ids(&mut random, &mut operations);
+        let calculated = world.touches_calculated(engine.document(), &operations);
         let request = Request::Apply(Transaction::new(operations.clone()));
         id += 1;
         let keys = engine.document().keys().clone();
@@ -274,6 +277,7 @@ fn run_one(seed: u64, transactions: u64, tally: &mut Tally) {
         let applied = match (reply, direct) {
             (Reply::Apply(Ok(changes)), Ok(_)) => {
                 tally.applied += 1;
+                tally.calculated += u64::from(calculated);
                 records.push(changes.record);
                 true
             }
@@ -378,7 +382,8 @@ fn r112_random_transactions_and_questions_round_trip_through_bytes() {
     if documents > 40 {
         eprintln!(
             "wire fuzz: {} documents, {} requests round-tripped ({} not writable), {} applied, {} refused, \
-             questions answered ok by kind {:?}, {} records undone and redone through bytes, {} mismatches",
+             questions answered ok by kind {:?}, {} records undone and redone through bytes, \
+             {} transactions touching a calculated field, {} mismatches",
             tally.documents,
             tally.requests,
             tally.unwritable,
@@ -386,6 +391,7 @@ fn r112_random_transactions_and_questions_round_trip_through_bytes() {
             tally.refused,
             tally.questions,
             tally.undone,
+            tally.calculated,
             tally.mismatches.len()
         );
     }

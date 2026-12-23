@@ -141,7 +141,23 @@ impl Reader<'_, '_> {
                 checked(List::from_slots(slots))?.into()
             }
             T_ARRAY => self.array(r, depth)?,
-            T_TABLE => self.table(r, depth)?,
+            T_TABLE => self.table(r, depth)?.into(),
+            T_CALCULATED_TABLE => {
+                let mut inner = FileReader::new(r.blob()?);
+                let table = self.table(&mut inner, depth)?;
+                let n = inner.count()?;
+                let mut formulas = Vec::with_capacity(n);
+                for _ in 0..n {
+                    let field = FieldId(inner.u32()?);
+                    formulas.push((field, Input::Text(self.texts.text(&mut inner)?.to_string())));
+                }
+                inner.end()?;
+                // With none it would be a plain Table (R239).
+                if formulas.is_empty() {
+                    return damaged();
+                }
+                checked(table.with_field_formulas(formulas))?.into()
+            }
             T_GRID => grid_lines(r)?.into(),
             tag if tag >= T_SIZED => {
                 r.blob()?;
@@ -261,7 +277,7 @@ impl Reader<'_, '_> {
         Ok(array.into())
     }
 
-    fn table(&mut self, r: &mut FileReader<'_>, depth: usize) -> Result<Value, EngineError> {
+    fn table(&mut self, r: &mut FileReader<'_>, depth: usize) -> Result<Table, EngineError> {
         let next_field = r.u32()?;
         let n = r.count()?;
         let mut fields = Vec::with_capacity(n);
@@ -306,7 +322,7 @@ impl Reader<'_, '_> {
             filters.push(RowFilter { field, op, value });
         }
         checked(table.set_filters(filters))?;
-        Ok(table.into())
+        Ok(table)
     }
 
     fn tagged_value(&mut self, r: &mut FileReader<'_>, depth: usize) -> Result<Value, EngineError> {

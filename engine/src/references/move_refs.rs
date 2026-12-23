@@ -35,6 +35,9 @@ pub(crate) struct CellMove {
     /// Each Table's fields in order, when the block's data is one.
     pub(crate) from_fields: Vec<FieldId>,
     pub(crate) to_fields: Vec<FieldId>,
+    /// The target's calculated columns, which the move passes over (R239):
+    /// a cell that would land in one is lost.
+    pub(crate) calculated: Vec<u32>,
     pub(crate) data: KeyId,
     /// Whether the source and the target block have names.
     pub(crate) named: (bool, bool),
@@ -132,7 +135,12 @@ impl CellMove {
     pub(crate) fn lands(&self, place: CellPlace) -> Option<CellPlace> {
         let row = u32::try_from(i64::from(place.0) + self.offset.0).ok()?;
         let column = u32::try_from(i64::from(place.1) + self.offset.1).ok()?;
-        inside((row, column), self.target_rows, self.target_columns).then_some((row, column))
+        self.writes((row, column)).then_some((row, column))
+    }
+
+    /// Whether the move writes a place of the target.
+    fn writes(&self, place: CellPlace) -> bool {
+        inside(place, self.target_rows, self.target_columns) && !self.calculated.contains(&place.1)
     }
 
     pub(crate) fn in_source(&self, block: BlockId, place: CellPlace) -> bool {
@@ -140,7 +148,7 @@ impl CellMove {
     }
 
     pub(crate) fn in_target(&self, block: BlockId, place: CellPlace) -> bool {
-        block == self.to && inside(place, self.target_rows, self.target_columns)
+        block == self.to && self.writes(place)
     }
 
     fn fate(&self, block: BlockId, place: CellPlace) -> MoveFate {

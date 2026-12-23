@@ -187,6 +187,7 @@ Ask(
                                 locked: false,
                                 row_styles: [],
                                 column_styles: [],
+                                field_formulas: [],
                             },
                         ],
                         names: [

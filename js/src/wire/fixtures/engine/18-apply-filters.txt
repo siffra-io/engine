@@ -143,6 +143,7 @@ Apply(
                                 field_styles: {},
                                 field_widths: {},
                                 field_validations: {},
+                                field_formulas: {},
                                 filters: [],
                             },
                         ),

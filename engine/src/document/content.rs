@@ -189,6 +189,10 @@ fn write_value(out: &mut Vec<u8>, value: &Value) {
                 write_id(out, table.field_style(field.id).map(|style| style.0));
                 write_id(out, table.field_width(field.id));
                 write_id(out, table.field_validation(field.id).map(|id| id.0));
+                if let Some(input) = table.field_formula(field.id) {
+                    let input = input.clone();
+                    write_slot(out, &Slot { input, ..Slot::empty() });
+                }
             }
             write_count(out, table.row_count());
             for row in 0..table.row_count() {

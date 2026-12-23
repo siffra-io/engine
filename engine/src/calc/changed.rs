@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::address::{Address, Root, Step};
 use crate::calc::Spill;
 use crate::document::{DATA, Document};
+use crate::field_formulas::FieldFormulaEntry;
 use crate::graph::Rect;
 use crate::limits::{GRID_COLUMNS, GRID_ROWS};
 use crate::lines::Axis;
@@ -62,7 +63,9 @@ impl Document {
         };
         for entry in entries {
             match entry {
-                Entry::Slot { at, .. } | Entry::Rows(RowsEntry { at, .. }) => slot(at, &mut changed, &mut cells),
+                Entry::Slot { at, .. }
+                | Entry::Rows(RowsEntry { at, .. })
+                | Entry::FieldFormula(FieldFormulaEntry { at, .. }) => slot(at, &mut changed, &mut cells),
                 Entry::Block { id, .. } => {
                     changed.blocks.insert(*id);
                     changed.properties.insert(Address::block(*id));

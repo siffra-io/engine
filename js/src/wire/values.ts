@@ -65,6 +65,12 @@ export interface Reference extends Address {
   readonly end: RangeEnd;
 }
 
+/** R239: a calculated field's id and its formula's text. */
+export interface FieldFormula {
+  readonly field: number;
+  readonly text: string;
+}
+
 /** A value as it travels (R111). A slot inside a container may be a formula's text. */
 export type Value =
   | { readonly kind: 'empty' }
@@ -94,6 +100,8 @@ export type Value =
       readonly kind: 'table';
       readonly fields: readonly { readonly id: number; readonly name: string }[];
       readonly rows: readonly (readonly Value[])[];
+      /** R239: its calculated fields, by id, each with its formula's text. Their cells are empty. */
+      readonly formulas?: readonly FieldFormula[];
     }
   /** Write-only, as a block's `data` (R111). */
   | { readonly kind: 'emptyGrid' }
@@ -163,8 +171,9 @@ export function writeValue(w: ByteWriter, value: Value): void {
         writeValue(w, cell.value);
       }
       return;
-    case 'table':
-      w.u8(kind.table);
+    case 'table': {
+      const formulas = value.formulas ?? [];
+      w.u8(formulas.length > 0 ? kind.calculatedTable : kind.table);
       w.u32(value.fields.length);
       for (const field of value.fields) {
         w.u32(field.id);
@@ -172,7 +181,9 @@ export function writeValue(w: ByteWriter, value: Value): void {
       }
       w.u32(value.rows.length);
       for (const row of value.rows) for (const cell of row) writeValue(w, cell);
+      if (formulas.length > 0) writeFieldFormulas(w, formulas);
       return;
+    }
     case 'emptyGrid':
       w.u8(kind.emptyGrid);
       return;
@@ -230,18 +241,35 @@ export function readValue(r: ByteReader): Value {
       for (let i = r.count(9); i > 0; i--) cells.push({ row: r.u32(), col: r.u32(), value: readValue(r) });
       return { kind: 'array', rows, columns, cells };
     }
-    case kind.table: {
+    case kind.table:
+    case kind.calculatedTable: {
       const fields: { id: number; name: string }[] = [];
       for (let i = r.count(8); i > 0; i--) fields.push({ id: r.u32(), name: r.text() });
       const rows: Value[][] = [];
       for (let i = r.count(Math.max(fields.length, 1)); i > 0; i--) rows.push(fields.map(() => readValue(r)));
-      return { kind: 'table', fields, rows };
+      if (byte === kind.table) return { kind: 'table', fields, rows };
+      return { kind: 'table', fields, rows, formulas: readFieldFormulas(r) };
     }
     case kind.formula:
       return { kind: 'formula', text: r.text() };
     default:
       throw new WireError(`value kind ${String(byte)}`);
   }
+}
+
+function writeFieldFormulas(w: ByteWriter, formulas: readonly FieldFormula[]): void {
+  w.u32(formulas.length);
+  for (const { field, text } of formulas) {
+    w.u32(field);
+    w.text(text);
+  }
+}
+
+/** R239: a count, then each calculated field's id and formula text. */
+export function readFieldFormulas(r: ByteReader): FieldFormula[] {
+  const formulas: FieldFormula[] = [];
+  for (let i = r.count(8); i > 0; i--) formulas.push({ field: r.u32(), text: r.text() });
+  return formulas;
 }
 
 export function readObject(r: ByteReader): [string, Value][] {

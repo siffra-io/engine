@@ -1,0 +1,20 @@
+version 0.9, unknown parts kept 0, at risk 0
+block 0
+  data: grid lines [] [] [] [] [] []
+    A1 Literal(Number(2.0))
+    B2 Literal(Number(10.0))
+  _name: Literal(Text("Rates"))
+block 1
+  data: Table(Table { fields: [Field { id: FieldId(0), name: "Item" }, Field { id: FieldId(1), name: "Qty" }, Field { id: FieldId(2), name: "Total" }, Field { id: FieldId(3), name: "Note" }], rows: [Some(TableRow { cells: [Slot { input: Value(Literal(Text("Pen"))), style: None, validation: None }, Slot { input: Value(Literal(Number(5.0))), style: None, validation: None }, Slot { input: Value(Empty), style: None, validation: None }, Slot { input: Value(Empty), style: None, validation: None }], style: None, height: None }), Some(TableRow { cells: [Slot { input: Value(Literal(Text("Pad"))), style: None, validation: None }, Slot { input: Value(Literal(Number(3.0))), style: None, validation: None }, Slot { input: Value(Empty), style: None, validation: None }, Slot { input: Value(Empty), style: None, validation: None }], style: None, height: None }), Some(TableRow { cells: [Slot { input: Value(Literal(Text("Ink"))), style: None, validation: None }, Slot { input: Value(Literal(Number(1.0))), style: None, validation: None }, Slot { input: Value(Empty), style: None, validation: None }, Slot { input: Value(Empty), style: None, validation: None }], style: None, height: None })], order: [0, 1, 2], free: [], next_field: 4, depth: 1, field_styles: {}, field_widths: {}, field_validations: {}, field_formulas: {FieldId(2): Text("=[@Qty]*Rates!A1")}, filters: [] })
+  _name: Literal(Text("Orders"))
+block 2
+  data: grid lines [] [] [] [] [] []
+    A1 =TESTSUM(Orders[Total])
+  _name: Literal(Text("Summary"))
+block 3
+  data: Table(Table { fields: [Field { id: FieldId(0), name: "Item" }, Field { id: FieldId(1), name: "Qty" }, Field { id: FieldId(2), name: "Total" }, Field { id: FieldId(3), name: "Note" }], rows: [], order: [], free: [], next_field: 4, depth: 1, field_styles: {}, field_widths: {}, field_validations: {}, field_formulas: {FieldId(3): Text("=TESTSUM(Orders[Total])*[@Qty]")}, filters: [] })
+  _name: Literal(Text("Later"))
+result Address { root: Block(BlockId(1)), path: [Key(Key("data")), Field(FieldId(2), 0)] }: Literal(Number(10.0)) stale false
+result Address { root: Block(BlockId(1)), path: [Key(Key("data")), Field(FieldId(2), 1)] }: Literal(Number(6.0)) stale false
+result Address { root: Block(BlockId(1)), path: [Key(Key("data")), Field(FieldId(2), 2)] }: Literal(Number(2.0)) stale false
+result Address { root: Block(BlockId(2)), path: [Key(Key("data")), Cell(0, 0)] }: Literal(Number(18.0)) stale false
