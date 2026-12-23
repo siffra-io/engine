@@ -152,6 +152,16 @@ described in [docs/](../docs).
   - This adds the engine error kind `block_locked`, adds the engine
     error kind `sheet_locked` and adds the engine error kind
     `owner_only`, each after R199's.
+- **R243.** A locked block's input fields. Adds to R221. A block's hidden
+  property `_inputs` may hold a List of names of its Properties. While the
+  block is locked, `set_value` at a Property the list names is allowed when
+  the Property is there and holds no formula. Names compare without case
+  (R27), and one that is `data` or starts with `_` counts for nothing. Every
+  other change to the Property, and any change to `_inputs`, answers
+  `block_locked`. Without `_inputs`, or when it holds anything but a List, no
+  Property is open. When a block's `data` is an Object, a locked block takes
+  no change in it or inside it. The engine treats no block kind differently:
+  the app writes `_inputs` for its own kinds, and a plugin writes its own.
 - **R222.** A locked sheet (R221).
   Adds to R217. A sheet holds whether it is locked; a new sheet is not.
   `set_sheet_locked` takes the sheet and locked or not, is an operation
