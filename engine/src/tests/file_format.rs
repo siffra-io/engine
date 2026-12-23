@@ -16,7 +16,7 @@ fn round_trip(doc: &mut Document, functions: &Functions) -> Vec<u8> {
     let saved = save(doc, functions, false, &KeptFile::default());
     assert_eq!(saved.left_out, 0);
     let (mut back, _, info) = open(&saved.bytes, functions).unwrap_or_else(|e| panic!("open: {e:?}"));
-    assert_eq!((info.major, info.minor, info.results), (0, 8, 0));
+    assert_eq!((info.major, info.minor, info.results), (0, 9, 0));
     let again = save(&back, functions, false, &KeptFile::default());
     back.recalc(functions);
     // Formulas compare by their text (R199: a reference that can't be
@@ -653,7 +653,7 @@ fn r200_the_drill_a_reader_opens_a_file_of_a_newer_minor() {
     let fresh = save(&doc, &functions(), false, &edited);
     assert_eq!(fresh.left_out, 2);
     let framed = frame(&fresh.bytes).unwrap();
-    assert_eq!((framed.major, framed.minor), (0, 8));
+    assert_eq!((framed.major, framed.minor), (0, 9));
     let tags: Vec<&[u8; 4]> = framed.chunks.iter().map(|c| &c.tag).collect();
     assert!(
         tags.contains(&b"ZSAF") && !tags.contains(&b"ZRSK") && !tags.contains(&b"ZDRV"),

@@ -32,6 +32,7 @@ import {
 } from './codes.ts';
 import {
   readAddress,
+  readFieldFormulas,
   readObject,
   readOptionalText,
   readReference,
@@ -47,6 +48,7 @@ import {
   type Reference,
   type Value,
   type ErrorReason,
+  type FieldFormula,
 } from './values.ts';
 
 // --- Requests ----------------------------------------------------------------
@@ -194,6 +196,13 @@ export type Operation =
     }
   /** R155: puts these filters in place of the Table's. */
   | { readonly op: 'set_filters'; readonly table: Address; readonly filters: readonly WireFilter[] }
+  /** R239: gives a Table's field this formula, which every cell under it then has; null takes it away. */
+  | {
+      readonly op: 'set_field_formula';
+      readonly table: Address;
+      readonly field: number;
+      readonly text: string | null;
+    }
   /** R159: renames the key at `at` in place; what reads it follows the new name. */
   | { readonly op: 'rename_property'; readonly at: Address; readonly name: string }
   /** R184: puts this Object in place of a comment's, keeping its id and anchor. */
@@ -496,6 +505,11 @@ function writeOperation(w: ByteWriter, o: Operation): void {
       writeAddress(w, o.table);
       writeFilters(w, o.filters);
       return;
+    case 'set_field_formula':
+      writeAddress(w, o.table);
+      w.u32(o.field);
+      writeOptionalText(w, o.text);
+      return;
     case 'rename_property':
       writeAddress(w, o.at);
       w.text(o.name);
@@ -658,6 +672,8 @@ export interface OutlineBlock {
    */
   readonly rowStyles: readonly (readonly [number, number])[];
   readonly columnStyles: readonly (readonly [number, number])[];
+  /** R239: the calculated fields of the Table at `data`, each with its formula's text. */
+  readonly fieldFormulas: readonly FieldFormula[];
 }
 
 export interface Outline {
@@ -897,6 +913,7 @@ function readOutline(r: ByteReader): Outline {
     const locked = r.u8() === 1;
     const rowStyles = sizes();
     const columnStyles = sizes();
+    const fieldFormulas = readFieldFormulas(r);
     blocks.push({
       id,
       name,
@@ -913,6 +930,7 @@ function readOutline(r: ByteReader): Outline {
       locked,
       rowStyles,
       columnStyles,
+      fieldFormulas,
     });
   }
   const names: Outline['names'][number][] = [];

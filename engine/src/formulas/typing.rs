@@ -9,6 +9,7 @@
 
 use crate::address::{Address, Keys, Step};
 use crate::document::Document;
+use crate::field_formulas::rowless;
 use crate::formula::{FormulaRef, RefStep, Target};
 use crate::reach::Reached;
 use crate::slot::{Input, Slot};
@@ -32,10 +33,14 @@ impl Document {
         let mut keys = self.keys.clone();
         if let Ok(Reached::Slot(slot)) = self.reach(at) {
             waiting(slot, at.clone(), &mut keys, &mut found);
+            // R239: a calculated field with no rows has a formula too.
+            rowless(slot, &mut keys, &mut found, &mut |_| at.clone());
         }
         self.keys = keys;
         for at in found {
-            let Some(formula) = self.formula_at(&at) else { continue };
+            let Some(formula) = self.formula_to_rewrite(&at) else {
+                continue;
+            };
             let mut again = |reference: &FormulaRef| -> Result<Option<FormulaRef>, ()> {
                 Ok(if untyped(reference) {
                     self.read_again(reference, &at).filter(|read| !untyped(read))

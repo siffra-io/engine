@@ -160,7 +160,7 @@ fn r220_sizes_survive_save_and_open() {
     let print = fingerprint(doc);
     let bytes = save(doc, &functions, false, &KeptFile::default()).bytes;
     let (mut opened, _, info) = open(&bytes, &functions).unwrap();
-    assert_eq!((info.major, info.minor), (0, 8));
+    assert_eq!((info.major, info.minor), (0, 9));
     opened.recalc(&functions);
     assert_eq!(fingerprint(&mut opened), print);
     let table = opened.block(tasks).unwrap().get("data").and_then(Slot::value).cloned();

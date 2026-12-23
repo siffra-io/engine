@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 
 use crate::address::{Address, Reference, Root, Step};
 use crate::comments::CommentId;
-use crate::copy::{Copied, DataKind, grow_table, inside_grid};
+use crate::copy::{Copied, DataKind, grow_table, inside_grid, written_columns};
 use crate::document::{BlockId, DATA, Document};
 use crate::error::EngineError;
 use crate::formula::Node;
@@ -42,6 +42,14 @@ impl Document {
         self.settle_grid(from);
         self.settle_grid(to);
         let mut copied = self.copied(from, rows, columns)?;
+        // R239: what a calculated cell holds can't be taken away.
+        if self
+            .calculated_columns(from)
+            .iter()
+            .any(|column| (columns.0..=columns.1).contains(column))
+        {
+            return Err(EngineError::CalculatedField);
+        }
         let header = u32::from(self.add_header(from, to, &mut copied)?);
         let (from_kind, to_kind) = (self.body(from)?, self.body(to)?);
         // A Table makes room first, so every field the move writes has its id.
@@ -61,16 +69,19 @@ impl Document {
             target_columns,
             from_fields: self.field_ids(from),
             to_fields: self.field_ids(to),
+            calculated: self.calculated_columns(to),
             data: self.keys.intern(DATA),
             named: (self.block_name(from).is_some(), self.block_name(to).is_some()),
         };
         // Every formula that reads the moved cells or the ones written over.
         let mut rewritten: Vec<(Address, Node)> = Vec::new();
-        for reader in self.move_readers(&mv) {
+        let mut readers = self.move_readers(&mv);
+        readers.extend(self.rowless_fields());
+        for reader in readers {
             if self.moved_or_written(&mv, &reader) {
                 continue;
             }
-            let Some(formula) = self.formula_at(&reader) else {
+            let Some(formula) = self.formula_to_rewrite(&reader) else {
                 continue;
             };
             let own = match reader.root {
@@ -174,7 +185,10 @@ impl Document {
             (DataKind::Grid, _) if inside_grid(at.0, at.1, (height, width)) => Ok(whole),
             (DataKind::Table, _) => {
                 self.change_data(to, |value| match value {
-                    Value::Table(table) => grow_table(Shared::make_mut(table), at, copied),
+                    Value::Table(table) => {
+                        written_columns(table, at.1, copied.width)?;
+                        grow_table(Shared::make_mut(table), at, copied)
+                    }
                     _ => Err(EngineError::InvalidReference),
                 })?;
                 Ok(whole)
@@ -196,6 +210,14 @@ impl Document {
         self.block(block)
             .and_then(|block| block.get(DATA))
             .and_then(Slot::value)
+    }
+
+    /// The calculated columns of the block's data, when it is a Table.
+    fn calculated_columns(&self, block: BlockId) -> Vec<u32> {
+        match self.data_value(block) {
+            Some(Value::Table(table)) => table.calculated_positions().into_iter().map(|at| at as u32).collect(),
+            _ => Vec::new(),
+        }
     }
 
     fn field_ids(&self, block: BlockId) -> Vec<FieldId> {

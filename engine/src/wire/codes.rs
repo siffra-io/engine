@@ -202,6 +202,8 @@ pub mod kind {
     pub const EMPTY_GRID: u8 = 13;
     /// A formula, as its text, inside a value or as a slot (R111).
     pub const FORMULA: u8 = 14;
+    /// A Table with calculated fields: a Table, then their formulas (R239).
+    pub const CALCULATED_TABLE: u8 = 15;
 }
 
 /// R111: the flags byte, on every value sent on its own and in a window's
@@ -370,6 +372,7 @@ pub const OPERATIONS: &[CommandKind] = &[
     CommandKind::AddNamedStyle,
     CommandKind::SetNamedStyle,
     CommandKind::RemoveNamedStyle,
+    CommandKind::SetFieldFormula,
 ];
 
 /// An operation's byte: its place in [`OPERATIONS`], from 1.
@@ -478,6 +481,7 @@ pub fn read_status(r: &mut crate::wire::bytes::ByteReader<'_>) -> Result<Result<
         EngineErrorKind::SheetLocked => EngineError::SheetLocked,
         EngineErrorKind::OwnerOnly => EngineError::OwnerOnly,
         EngineErrorKind::MissingNamedStyle => EngineError::MissingNamedStyle,
+        EngineErrorKind::CalculatedField => EngineError::CalculatedField,
     };
     Ok(Err(error))
 }

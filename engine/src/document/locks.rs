@@ -10,6 +10,7 @@ use crate::address::{Address, Root, Step};
 use crate::copy::{Copied, DataKind};
 use crate::document::{BlockId, DATA, Document, LOCKED, SheetId};
 use crate::error::EngineError;
+use crate::field_formulas::FieldFormulaEntry;
 use crate::record::{Entry, Record};
 use crate::slot::{Input, Slot};
 use crate::table_rows::RowsEntry;
@@ -175,6 +176,7 @@ impl Document {
             Operation::SortRows { table, .. }
             | Operation::ReorderRows { table, .. }
             | Operation::SetFilters { table, .. }
+            | Operation::SetFieldFormula { table, .. }
             | Operation::InsertField { table, .. }
             | Operation::DeleteFields { table, .. }
             | Operation::RenameField { table, .. }
@@ -228,7 +230,9 @@ impl Document {
             return Ok(());
         }
         let locks = record.entries.iter().any(|entry| match entry {
-            Entry::Slot { at, .. } | Entry::Rows(RowsEntry { at, .. }) => self.lock_key(at),
+            Entry::Slot { at, .. }
+            | Entry::Rows(RowsEntry { at, .. })
+            | Entry::FieldFormula(FieldFormulaEntry { at, .. }) => self.lock_key(at),
             Entry::Sheet {
                 before: Some(before),
                 after: Some(after),
@@ -245,7 +249,8 @@ impl Document {
     /// R221: what a paste or a fill writes into a locked block: the values
     /// alone, each cell keeping its own look and validation. Refused whole
     /// when a cell it brings or a cell it writes holds a formula, or when a
-    /// Table would gain a field.
+    /// Table would gain a field. A calculated cell is passed over, whatever
+    /// lands on it (R239).
     pub(crate) fn values_only(&self, to: BlockId, at: (u32, u32), copied: &Copied) -> Result<Copied, EngineError> {
         let kind = self.body(to)?;
         let data = self.block(to).and_then(|block| block.get(DATA)).and_then(Slot::value);
@@ -266,10 +271,17 @@ impl Document {
                 _ => None,
             }
         };
+        let calculated = match data {
+            Some(Value::Table(table)) => table.calculated_positions(),
+            _ => Vec::new(),
+        };
         let brought: BTreeMap<(u32, u32), &Slot> = copied.cells.iter().map(|(offset, slot)| (*offset, slot)).collect();
         let mut cells = Vec::new();
         for row in 0..copied.height {
             for column in 0..copied.width {
+                if calculated.contains(&(at.1.saturating_add(column) as usize)) {
+                    continue;
+                }
                 let source = brought.get(&(row, column));
                 if source.is_some_and(|slot| is_formula(slot)) {
                     return Err(EngineError::BlockLocked);

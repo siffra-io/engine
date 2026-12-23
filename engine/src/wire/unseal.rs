@@ -250,6 +250,7 @@ impl Unsealer<'_> {
                 after: self.option_named_style()?,
             },
             14 => Entry::Rows(self.rows_entry()?),
+            15 => Entry::FieldFormula(self.field_formula_entry()?),
             _ => return Err(EngineError::RecordMismatch),
         })
     }

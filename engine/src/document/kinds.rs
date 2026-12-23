@@ -228,6 +228,9 @@ pub enum EngineErrorKind {
     OwnerOnly,
     /// No named style has this id.
     MissingNamedStyle,
+    /// The cell belongs to a calculated field: its content is the field's
+    /// formula.
+    CalculatedField,
 }
 
 impl EngineErrorKind {
@@ -266,6 +269,7 @@ impl EngineErrorKind {
         EngineErrorKind::SheetLocked,
         EngineErrorKind::OwnerOnly,
         EngineErrorKind::MissingNamedStyle,
+        EngineErrorKind::CalculatedField,
     ];
 
     /// The name `SPEC.md` uses for this kind.
@@ -304,6 +308,7 @@ impl EngineErrorKind {
             EngineErrorKind::SheetLocked => "sheet_locked",
             EngineErrorKind::OwnerOnly => "owner_only",
             EngineErrorKind::MissingNamedStyle => "missing_named_style",
+            EngineErrorKind::CalculatedField => "calculated_field",
         }
     }
 }
@@ -443,6 +448,8 @@ pub enum CommandKind {
     SetNamedStyle,
     /// Remove a named style.
     RemoveNamedStyle,
+    /// Set, change or remove a Table field's formula.
+    SetFieldFormula,
 }
 
 impl CommandKind {
@@ -512,6 +519,7 @@ impl CommandKind {
         CommandKind::AddNamedStyle,
         CommandKind::SetNamedStyle,
         CommandKind::RemoveNamedStyle,
+        CommandKind::SetFieldFormula,
     ];
 
     /// The name `SPEC.md` uses for this command.
@@ -581,6 +589,7 @@ impl CommandKind {
             CommandKind::AddNamedStyle => "add_named_style",
             CommandKind::SetNamedStyle => "set_named_style",
             CommandKind::RemoveNamedStyle => "remove_named_style",
+            CommandKind::SetFieldFormula => "set_field_formula",
         }
     }
 }

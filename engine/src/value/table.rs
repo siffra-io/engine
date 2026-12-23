@@ -1,13 +1,15 @@
 //! R20, R25, R43, R62, R64, R73: Table, rows under named fields with stable
 //! field ids, kept in place behind a row order list.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use crate::error::EngineError;
 use crate::filters::RowFilter;
 use crate::names::check_name;
+use crate::same::same_input;
 use crate::shared::Text;
-use crate::slot::{Slot, StyleId, ValidationId, check_nested};
+use crate::slot::{Input, Slot, StyleId, ValidationId, check_nested};
 use crate::value::Value;
 
 /// A field's stable id (R20, R43). Renaming or moving the field keeps it. Ids
@@ -55,6 +57,10 @@ impl TableRow {
 ///
 /// Column styles (R62), widths in 4 px units (R64) and validations (R146)
 /// are kept by field id.
+///
+/// R239: so is a calculated field's formula. Each cell under it holds a
+/// working copy, which only this file makes: `put_rows`, `set` and
+/// `set_field_formula`. The copies are never saved (`kept`).
 #[derive(Clone, Debug)]
 pub struct Table {
     fields: Vec<Field>,
@@ -66,6 +72,9 @@ pub struct Table {
     field_styles: BTreeMap<FieldId, StyleId>,
     field_widths: BTreeMap<FieldId, u32>,
     field_validations: BTreeMap<FieldId, ValidationId>,
+    /// R239: each calculated field's formula. One still waiting to be
+    /// compiled is a text, and its cells are Empty until then.
+    field_formulas: BTreeMap<FieldId, Input>,
     /// R155: the filters, in the order they were set.
     filters: Vec<RowFilter>,
 }
@@ -82,6 +91,7 @@ impl Table {
             field_styles: BTreeMap::new(),
             field_widths: BTreeMap::new(),
             field_validations: BTreeMap::new(),
+            field_formulas: BTreeMap::new(),
             filters: Vec::new(),
         };
         for name in field_names {
@@ -168,6 +178,35 @@ impl Table {
     /// The fields that have a validation (R146), by field id.
     pub fn field_validations(&self) -> impl Iterator<Item = (FieldId, ValidationId)> + '_ {
         self.field_validations.iter().map(|(&field, &id)| (field, id))
+    }
+
+    /// R239: a calculated field's formula, or `None` for a plain field.
+    pub fn field_formula(&self, field: FieldId) -> Option<&Input> {
+        self.field_formulas.get(&field)
+    }
+
+    /// The calculated fields and their formulas (R239), by field id.
+    pub fn field_formulas(&self) -> impl Iterator<Item = (FieldId, &Input)> + '_ {
+        self.field_formulas.iter().map(|(&field, input)| (field, input))
+    }
+
+    /// Where the calculated fields stand among the fields (R239).
+    pub(crate) fn calculated_positions(&self) -> Vec<usize> {
+        self.field_formulas
+            .keys()
+            .filter_map(|&field| self.position(field))
+            .collect()
+    }
+
+    /// The cell as it is saved: in a file, a change record or a message. A
+    /// calculated one is Empty, with its style and validation (R239).
+    pub(crate) fn kept(&self, row: usize, field: FieldId) -> Option<Cow<'_, Slot>> {
+        let slot = self.get(row, field)?;
+        Some(if self.field_formulas.contains_key(&field) {
+            Cow::Owned(blanked(slot))
+        } else {
+            Cow::Borrowed(slot)
+        })
     }
 
     /// R155: the filters, in the order they were set.
@@ -276,6 +315,105 @@ impl Table {
     }
 }
 
+/// Calculated fields (R239).
+impl Table {
+    /// Sets, changes or removes a field's formula. Every cell under it gets
+    /// the formula, or is left Empty when it is removed, and keeps its style
+    /// and validation. Answers the formula before, and when the field was
+    /// plain, what each cell that wasn't Empty held, by position.
+    pub(crate) fn set_field_formula(
+        &mut self,
+        field: FieldId,
+        formula: Option<Input>,
+    ) -> Result<(Option<Input>, HeldCells), EngineError> {
+        let position = self.position(field).ok_or(EngineError::MissingField)?;
+        let before = self.field_formulas.get(&field).cloned();
+        if before.is_none() && formula.is_none() {
+            return Ok((None, Vec::new()));
+        }
+        let input = formula.as_ref().map_or(Input::Value(Value::Empty), working_copy);
+        let (mut held, mut nested) = (Vec::new(), false);
+        for (row, &stored) in self.order.iter().enumerate() {
+            let Some(stored) = self.rows[stored as usize].as_mut() else {
+                continue;
+            };
+            let slot = &mut stored.cells[position];
+            nested |= slot.depth() > 0;
+            let old = std::mem::replace(&mut slot.input, input.clone());
+            if before.is_none() && !is_empty(&old) {
+                held.push((row as u32, old));
+            }
+        }
+        match formula {
+            Some(formula) => self.field_formulas.insert(field, formula),
+            None => self.field_formulas.remove(&field),
+        };
+        if nested {
+            self.recount_depth();
+        }
+        Ok((before, held))
+    }
+
+    /// Takes a field's formula away and puts back what its cells held
+    /// before it was set.
+    pub(crate) fn unset_field_formula(&mut self, field: FieldId, held: &HeldCells) -> Result<(), EngineError> {
+        self.set_field_formula(field, None)?;
+        for (row, input) in held {
+            let row = *row as usize;
+            let slot = self.get(row, field).ok_or(EngineError::OutOfRange)?;
+            let slot = Slot {
+                input: input.clone(),
+                ..slot.clone()
+            };
+            self.set(row, field, slot)?;
+        }
+        Ok(())
+    }
+
+    /// Sets the formulas of a Table put together from its parts. Each names
+    /// a field once, and every cell under one has to be Empty.
+    pub(crate) fn with_field_formulas(mut self, formulas: Vec<(FieldId, Input)>) -> Result<Table, EngineError> {
+        for (field, formula) in formulas {
+            let (before, held) = self.set_field_formula(field, Some(formula))?;
+            if before.is_some() || !held.is_empty() {
+                return Err(EngineError::InvalidShape);
+            }
+        }
+        Ok(self)
+    }
+
+    /// The Table with plain fields whose cells hold what they hold now:
+    /// where a Table's formulas give way to their results.
+    pub(crate) fn uncalculated(mut self) -> Table {
+        self.field_formulas.clear();
+        self
+    }
+}
+
+/// What cells held: each row's position and its input, Empty ones left out.
+pub(crate) type HeldCells = Vec<(u32, Input)>;
+
+fn is_empty(input: &Input) -> bool {
+    matches!(input, Input::Value(Value::Empty))
+}
+
+/// What a calculated cell holds: its field's formula, once it is compiled.
+fn working_copy(formula: &Input) -> Input {
+    match formula {
+        Input::Formula(formula) => Input::Formula(formula.clone()),
+        _ => Input::Value(Value::Empty),
+    }
+}
+
+/// A slot's style and validation, holding nothing.
+pub(crate) fn blanked(slot: &Slot) -> Slot {
+    Slot {
+        input: Input::Value(Value::Empty),
+        style: slot.style,
+        validation: slot.validation,
+    }
+}
+
 /// Changes, crate-only: the outside world goes through `Document::apply` (step 8).
 impl Table {
     /// Adds a field at the end. Existing rows get an Empty slot under it.
@@ -336,6 +474,7 @@ impl Table {
             self.field_styles.remove(&id);
             self.field_widths.remove(&id);
             self.field_validations.remove(&id);
+            self.field_formulas.remove(&id);
             self.filters.retain(|filter| filter.field != id);
             for row in self.live_rows() {
                 row.cells.remove(position);
@@ -377,8 +516,10 @@ impl Table {
     }
 
     /// Inserts rows, each with its style and height, before the row at `at`
-    /// (R73, R240), or none of them when one doesn't fit.
-    pub(crate) fn put_rows(&mut self, at: usize, rows: Vec<TableRow>) -> Result<(), EngineError> {
+    /// (R73, R240), or none of them when one doesn't fit. The cells of a
+    /// calculated field come Empty, else `calculated_field`, and get its
+    /// formula (R239).
+    pub(crate) fn put_rows(&mut self, at: usize, mut rows: Vec<TableRow>) -> Result<(), EngineError> {
         if rows.is_empty() {
             return Ok(());
         }
@@ -390,6 +531,17 @@ impl Table {
                 return Err(EngineError::InvalidShape);
             }
             row.cells.iter().try_for_each(check_nested)?;
+        }
+        for (&field, formula) in &self.field_formulas {
+            let Some(position) = self.position(field) else { continue };
+            let mut cells = rows.iter().map(|row| &row.cells[position].input);
+            if !cells.all(is_empty) {
+                return Err(EngineError::CalculatedField);
+            }
+            let input = working_copy(formula);
+            for row in &mut rows {
+                row.cells[position].input = input.clone();
+            }
         }
         let mut seats = Vec::with_capacity(rows.len());
         for row in rows {
@@ -409,12 +561,20 @@ impl Table {
         Ok(())
     }
 
-    /// Replaces one cell and hands back the old record (R31).
-    pub(crate) fn set(&mut self, row: usize, field: FieldId, slot: Slot) -> Result<Slot, EngineError> {
+    /// Replaces one cell and hands back the old record (R31). A calculated
+    /// cell takes a style and a validation, and keeps its formula: anything
+    /// but Empty or that formula answers `calculated_field` (R239).
+    pub(crate) fn set(&mut self, row: usize, field: FieldId, mut slot: Slot) -> Result<Slot, EngineError> {
         check_nested(&slot)?;
         let Some(position) = self.position(field) else {
             return Err(EngineError::MissingField);
         };
+        if let Some(formula) = self.field_formulas.get(&field) {
+            if !is_empty(&slot.input) && !same_input(&slot.input, formula) {
+                return Err(EngineError::CalculatedField);
+            }
+            slot.input = working_copy(formula);
+        }
         let depth = slot.depth();
         let old = std::mem::replace(&mut self.row_mut(row)?.cells[position], slot);
         if old.depth() > 0 {
@@ -426,19 +586,24 @@ impl Table {
     }
 
     /// Removes `count` rows from a position and hands them back, each with its
-    /// records (R31), style and height. Only the row order list changes; the
+    /// records (R31), style and height, the calculated cells Empty (R239). Only the row order list changes; the
     /// rows' seats are reused later (R73).
     pub(crate) fn take_rows(&mut self, at: usize, count: usize) -> Result<Vec<TableRow>, EngineError> {
         let end = at.checked_add(count).filter(|&end| end <= self.order.len());
         let end = end.ok_or(EngineError::OutOfRange)?;
         let seats: Vec<u32> = self.order.drain(at..end).collect();
-        let taken: Vec<TableRow> = seats
+        let mut taken: Vec<TableRow> = seats
             .iter()
             .filter_map(|&seat| self.rows[seat as usize].take())
             .collect();
         self.free.extend(seats);
         if taken.iter().any(TableRow::holds_nested) {
             self.recount_depth();
+        }
+        for position in self.calculated_positions() {
+            for row in &mut taken {
+                row.cells[position].input = Input::Value(Value::Empty);
+            }
         }
         Ok(taken)
     }

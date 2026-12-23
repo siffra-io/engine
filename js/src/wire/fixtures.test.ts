@@ -135,6 +135,22 @@ describe('wire fixtures', () => {
     const others = answer.value.outline.blocks.filter((block) => block.name !== 'Painted');
     expect(others.every((block) => block.rowStyles.length === 0 && block.columnStyles.length === 0)).toBe(true);
   });
+  it('61 and 62: calculated fields are applied, and the outline gives each formula (R239)', () => {
+    const applied = readReply(file('61-apply-field-formulas.answer.bin')).reply;
+    if (applied.kind !== 'apply' || !applied.result.ok) throw new Error('an apply');
+    const { reply } = readReply(file('62-ask-outline-field-formulas.answer.bin'));
+    const answer = reply.kind === 'ask' ? reply.answers[0] : undefined;
+    if (!answer?.ok || answer.value.q !== 'outline') throw new Error('an outline');
+    const { blocks } = answer.value.outline;
+    const formulas = blocks.filter((block) => block.fieldFormulas.length > 0);
+    expect(formulas.map((block) => [block.name, block.fieldFormulas])).toEqual([
+      ['Priced', [{ field: 2, text: '=[@Qty]*2' }]],
+      ['Copied', [{ field: 2, text: '=[@Qty]+1' }]],
+    ]);
+    const refused = readReply(file('63-apply-calculated-field.answer.bin')).reply;
+    if (refused.kind !== 'apply') throw new Error('an apply');
+    expect(refused.result.ok ? null : refused.result.refused.error).toBe('calculated_field');
+  });
   it('08-save: answers the file and the parts it left out (R199)', () => {
     const { reply } = readReply(file('08-save.answer.bin'));
     if (reply.kind !== 'save' || !reply.result.ok) throw new Error('a saved file');

@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { newBlock, newId } from './codes.ts';
 import type { Request } from './messages.ts';
-import type { Address, Value } from './values.ts';
+import { EMPTY, type Address, type FieldFormula, type Value } from './values.ts';
 
 /** A golden file of this format version, 0.1 (engine/tests/files, R200). */
 function goldenFile(name: string): Uint8Array {
@@ -59,6 +59,18 @@ const everyValue: readonly Value[] = [
     ],
   },
 ];
+
+/** R239: Item, Qty and Total with no rows, and these calculated fields. */
+const priced = (formulas: readonly FieldFormula[]): Value => ({
+  kind: 'table',
+  fields: [
+    { id: 0, name: 'Item' },
+    { id: 1, name: 'Qty' },
+    { id: 2, name: 'Total' },
+  ],
+  rows: [],
+  formulas,
+});
 
 export const FIXTURES: readonly { readonly name: string; readonly request: Request }[] = [
   {
@@ -941,6 +953,58 @@ export const FIXTURES: readonly { readonly name: string; readonly request: Reque
         { q: 'resolve', text: 'Picks[Mar,Jan:Feb]', at: cell(block, 1, 2) },
         { q: 'resolve', text: 'Picks[Feb, Item][1]', at: cell(block, 1, 2) },
         { q: 'evaluate', text: '=Picked', at: cell(block, 1, 2) },
+      ],
+    },
+  },
+  {
+    // R239: Priced gets a calculated field, and a row after it; Copied is a
+    // whole Table that brings its own (value kind 15); and a calculated
+    // field is made and removed again.
+    name: '61-apply-field-formulas',
+    request: {
+      kind: 'apply',
+      operations: [
+        { op: 'add_block' },
+        { op: 'rename_block', block: made, name: 'Priced' },
+        { op: 'set_property', at: data(made), slot: { value: priced([]) } },
+        { op: 'set_field_formula', table: data(made), field: 2, text: '=[@Qty]*2' },
+        {
+          op: 'insert_rows',
+          table: data(made),
+          at: 1,
+          rows: [[{ value: { kind: 'text', value: 'pen' } }, { value: { kind: 'number', value: 3 } }, { value: EMPTY }]],
+        },
+        { op: 'add_block' },
+        { op: 'rename_block', block: newBlock(5), name: 'Copied' },
+        {
+          op: 'set_property',
+          at: data(newBlock(5)),
+          slot: { value: priced([{ field: 2, text: '=[@Qty]+1' }]) },
+        },
+        { op: 'set_field_formula', table: data(newBlock(5)), field: 0, text: '=1' },
+        { op: 'set_field_formula', table: data(newBlock(5)), field: 0, text: null },
+      ],
+    },
+  },
+  {
+    // R239: the outline gives each calculated field's formula.
+    name: '62-ask-outline-field-formulas',
+    request: { kind: 'ask', questions: [{ q: 'outline' }] },
+  },
+  {
+    // R239: a row whose calculated cell isn't empty is refused.
+    name: '63-apply-calculated-field',
+    request: {
+      kind: 'apply',
+      operations: [
+        { op: 'add_block' },
+        { op: 'set_property', at: data(made), slot: { value: priced([{ field: 2, text: '=1' }]) } },
+        {
+          op: 'insert_rows',
+          table: data(made),
+          at: 1,
+          rows: [[{ value: EMPTY }, { value: EMPTY }, { value: { kind: 'number', value: 3 } }]],
+        },
       ],
     },
   },

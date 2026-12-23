@@ -33,6 +33,9 @@ pub(crate) const STEPS: &[UpgradeStep] = &[
     // 0.7 to 0.8 (R236): one more range part, the rows of a list of Table
     // fields. No 0.7 file holds one.
     same,
+    // 0.8 to 0.9 (R239): a Table with calculated fields is a slot tag of its
+    // own. No 0.8 file holds one.
+    same,
 ];
 
 /// A step for a format change that older files need nothing for: a part

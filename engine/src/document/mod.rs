@@ -7,6 +7,7 @@ pub(crate) mod copy_block;
 pub(crate) mod copy_blocks;
 pub(crate) mod edits;
 pub(crate) mod error;
+pub(crate) mod field_formulas;
 pub(crate) mod fill;
 pub(crate) mod fill_series;
 pub(crate) mod fill_text;

@@ -29,6 +29,8 @@ struct Tally {
     redos: u64,
     out_of_order: u64,
     refused: u64,
+    /// Edits that touched a calculated field (R239).
+    calculated: u64,
     mismatches: Vec<String>,
 }
 
@@ -76,9 +78,11 @@ fn run_one(seed: u64, actions: u64, tally: &mut Tally) {
             0..=3 => {
                 let operations = edit(&mut random, &world, &doc);
                 let counters = doc.counters();
+                let calculated = world.touches_calculated(&doc, &operations);
                 match doc.apply(Transaction::new(operations), &functions) {
                     Ok(applied) => {
                         tally.edits += 1;
+                        tally.calculated += u64::from(calculated);
                         redo.clear();
                         all.push(applied.record.clone());
                         undo.push(Step {
@@ -198,18 +202,20 @@ fn r104_an_apps_undo_stack_with_new_edits_and_records_out_of_order() {
         tally.redos += part.redos;
         tally.out_of_order += part.out_of_order;
         tally.refused += part.refused;
+        tally.calculated += part.calculated;
         tally.mismatches.extend(part.mismatches);
     }
     if documents > 40 {
         eprintln!(
             "undo stack: {} documents, {} edits, {} undos, {} redos, {} out of order ({} refused as record_mismatch), \
-             {} mismatches",
+             {} edits touching a calculated field, {} mismatches",
             tally.documents,
             tally.edits,
             tally.undos,
             tally.redos,
             tally.out_of_order,
             tally.refused,
+            tally.calculated,
             tally.mismatches.len()
         );
         for mismatch in &tally.mismatches {

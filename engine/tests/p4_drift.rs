@@ -485,7 +485,11 @@ const NOT_COMMANDS: &[&str] = &[
     "Record",
     "Entry",
     "RowsEntry",
+    "FieldFormulaEntry",
+    "HeldCells",
     "RowsChange",
+    // what a field holds in the Table rows benchmark (R239)
+    "Total",
     // the digest of a Table's rows in their order (R240)
     "Mix",
     "Digest",

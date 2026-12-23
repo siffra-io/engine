@@ -145,7 +145,21 @@ impl Document {
                 }
             }
             Value::Table(table) => {
-                let fields: Vec<_> = table.fields().iter().map(|field| field.id).collect();
+                // R239: a calculated field's formula once, for all its cells.
+                let formulas: Vec<_> = table
+                    .field_formulas()
+                    .map(|(field, input)| (field, input.clone()))
+                    .collect();
+                for (field, input) in formulas {
+                    if let Input::Formula(formula) = &input
+                        && let Some(formula) = self.relink_formula(formula, links)
+                    {
+                        let _ = Shared::make_mut(table).set_field_formula(field, Some(Input::Formula(formula)));
+                        changed = true;
+                    }
+                }
+                let plain = |field: &crate::table::FieldId| table.field_formula(*field).is_none();
+                let fields: Vec<_> = table.fields().iter().map(|field| field.id).filter(plain).collect();
                 for row in 0..table.row_count() {
                     for &field in &fields {
                         let Some(slot) = table.get(row, field).cloned() else {

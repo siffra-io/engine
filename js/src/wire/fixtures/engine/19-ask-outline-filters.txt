@@ -80,6 +80,7 @@ Ask(
                                 locked: false,
                                 row_styles: [],
                                 column_styles: [],
+                                field_formulas: [],
                             },
                             OutlineBlock {
                                 id: BlockId(
@@ -147,6 +148,7 @@ Ask(
                                 locked: false,
                                 row_styles: [],
                                 column_styles: [],
+                                field_formulas: [],
                             },
                             OutlineBlock {
                                 id: BlockId(
@@ -168,6 +170,7 @@ Ask(
                                 locked: false,
                                 row_styles: [],
                                 column_styles: [],
+                                field_formulas: [],
                             },
                             OutlineBlock {
                                 id: BlockId(
@@ -189,6 +192,7 @@ Ask(
                                 locked: false,
                                 row_styles: [],
                                 column_styles: [],
+                                field_formulas: [],
                             },
                             OutlineBlock {
                                 id: BlockId(
@@ -223,6 +227,7 @@ Ask(
                                 locked: false,
                                 row_styles: [],
                                 column_styles: [],
+                                field_formulas: [],
                             },
                             OutlineBlock {
                                 id: BlockId(
@@ -244,6 +249,7 @@ Ask(
                                 locked: false,
                                 row_styles: [],
                                 column_styles: [],
+                                field_formulas: [],
                             },
                             OutlineBlock {
                                 id: BlockId(
@@ -265,6 +271,7 @@ Ask(
                                 locked: false,
                                 row_styles: [],
                                 column_styles: [],
+                                field_formulas: [],
                             },
                             OutlineBlock {
                                 id: BlockId(
@@ -286,6 +293,7 @@ Ask(
                                 locked: false,
                                 row_styles: [],
                                 column_styles: [],
+                                field_formulas: [],
                             },
                             OutlineBlock {
                                 id: BlockId(
@@ -352,6 +360,7 @@ Ask(
                                 locked: false,
                                 row_styles: [],
                                 column_styles: [],
+                                field_formulas: [],
                             },
                         ],
                         names: [

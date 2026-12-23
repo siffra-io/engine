@@ -66,6 +66,8 @@ Version 0.7 (Dec 20, 2026) is the first change after the beta began, and the fir
 
 Version 0.8 (Dec 20, 2026) adds the list of Table fields, such as `Expenses[Price,Qty]` or `Expenses[Jan:Mar,Total]`. A Name that points at one saves its pieces in the written order, each a field or the two ends of a range. Older files have no such reference, so the step from 0.7 to 0.8 changes nothing.
 
+Version 0.9 (Dec 23, 2026) adds calculated Table fields. A field's formula is saved once, with the Table, and not in each row. Such a Table is the first value kind added after the beta that carries its own length, so a 0.8 app steps over it. Older files have no calculated fields, so the step from 0.8 to 0.9 changes nothing.
+
 One codec in 1.0, deflate. A new codec later is itself a must-understand change: apps learn to read it one release before any app writes it.
 
 ## File size and speed

@@ -10,7 +10,7 @@ pub(crate) const MAGIC: &[u8; 4] = b"GRID";
 /// and, from the first public beta version on, a step to the upgrade
 /// chain (R231; `upgrade.rs`). Major 1 starts at launch.
 pub(crate) const MAJOR: u16 = 0;
-pub(crate) const MINOR: u16 = 8;
+pub(crate) const MINOR: u16 = 9;
 
 /// Flag bits (R193).
 pub(crate) const MUST: u8 = 1;
@@ -171,7 +171,7 @@ mod tests {
     fn r193_a_chunk_round_trips_and_deflates_when_smaller() {
         let raw = vec![7u8; 4096];
         let file = write(&[Chunk::new(*b"TEXT", MUST, &raw), Chunk::new(*b"DOCU", MUST, b"ab")]);
-        assert_eq!(&file[..8], b"GRID\x00\x00\x08\x00");
+        assert_eq!(&file[..8], b"GRID\x00\x00\x09\x00");
         let framed = frame(&file).unwrap();
         assert_eq!((framed.major, framed.minor), (MAJOR, MINOR));
         assert_eq!(framed.chunks[0].codec, DEFLATE);

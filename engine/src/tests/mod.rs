@@ -4,6 +4,7 @@
 mod addresses;
 mod arithmetic;
 mod block_return;
+mod calculated_fields;
 mod checks;
 mod comments;
 mod condition_items;

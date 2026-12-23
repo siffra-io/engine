@@ -17,7 +17,8 @@ use crate::wire::bytes::{ByteReader, ByteWriter, malformed};
 use crate::wire::ops::{from_one, one, read_filters, write_filters};
 use crate::wire::references::KeyTable;
 use crate::wire::values::{
-    read_object, read_optional_text, read_value, write_object, write_optional_text, write_value,
+    read_field_formulas, read_object, read_optional_text, read_value, write_field_formulas, write_object,
+    write_optional_text, write_value,
 };
 use crate::wire::window::{lines, read_lines};
 
@@ -82,6 +83,8 @@ pub struct OutlineBlock {
     /// no look of its own isn't listed, and a cell's own style never is.
     pub row_styles: Vec<(u32, u32)>,
     pub column_styles: Vec<(u32, u32)>,
+    /// R239: a Table's calculated fields, each with its formula's text.
+    pub field_formulas: Vec<(FieldId, String)>,
 }
 
 /// What a block's `data` holds, in the outline.
@@ -148,6 +151,7 @@ pub(super) fn write_outline(w: &mut ByteWriter, outline: &Outline, keys: &Keys) 
         w.u8(u8::from(block.locked));
         lines(w, &block.row_styles);
         lines(w, &block.column_styles);
+        write_field_formulas(w, &block.field_formulas);
     }
     w.count(outline.names.len());
     for item in &outline.names {
@@ -232,6 +236,7 @@ pub(super) fn read_outline(r: &mut ByteReader<'_>, keys: &mut KeyTable<'_>) -> R
         let locked = bool_byte(r)?;
         let row_styles = read_lines(r)?;
         let column_styles = read_lines(r)?;
+        let field_formulas = read_field_formulas(r)?;
         outline.blocks.push(OutlineBlock {
             id,
             name,
@@ -248,6 +253,7 @@ pub(super) fn read_outline(r: &mut ByteReader<'_>, keys: &mut KeyTable<'_>) -> R
             locked,
             row_styles,
             column_styles,
+            field_formulas,
         });
     }
     for _ in 0..r.count(4)? {

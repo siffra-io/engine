@@ -3,6 +3,7 @@
 use crate::address::{Address, Step};
 use crate::document::{BlockId, Document, LAYOUT, NAME};
 use crate::error::EngineError;
+use crate::field_formulas::field_formula_texts;
 use crate::functions::Functions;
 use crate::lines::LineShift;
 use crate::list::List;
@@ -33,9 +34,17 @@ impl Document {
         let mut made = Vec::new();
         let mut failed = None;
         for mut operation in transaction.operations {
-            let done = crate::new_ids::resolve(&mut operation, &by_index)
-                .and_then(|()| self.compile_texts(&mut operation, functions))
-                .and_then(|()| self.operate(operation, functions, &mut made));
+            let done = crate::new_ids::resolve(&mut operation, &by_index).and_then(|()| {
+                let formulas = field_formula_texts(&mut operation);
+                self.compile_texts(&mut operation, functions)?;
+                let one = self.operate(operation, functions, &mut made)?;
+                // R239: a whole Table's field formulas, now that it stands
+                // where `[@Field]` looks for its fields.
+                for (table, field, text) in formulas {
+                    self.set_field_formula(&table, field, Some(&text), functions)?;
+                }
+                Ok(one)
+            });
             match done {
                 Ok(one) => {
                     made.extend(one);
@@ -83,6 +92,7 @@ impl Document {
             _ => None,
         };
         self.check_locks(&operation)?;
+        self.check_calculated(&operation)?;
         let made = self.operate_one(operation, functions, group)?;
         let stored = match made {
             Some(Made::Name(id)) => Some(Address::name(id)),
@@ -317,6 +327,9 @@ impl Document {
                 self.change_table(&table, |t| t.rename_field(field, &name))?
             }
             Operation::MoveField { table, field, to } => self.change_table(&table, |t| t.move_field(field, to))?,
+            Operation::SetFieldFormula { table, field, text } => {
+                self.set_field_formula(&table, field, text.as_deref(), functions)?
+            }
             Operation::RenameProperty { at, name } => self.rename_property(&at, &name)?,
             Operation::SetFilters { table, filters } => self.filter_table(&table, filters)?,
             Operation::ReorderRows { table, order } => self.reorder_table(&table, order)?,

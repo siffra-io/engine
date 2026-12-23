@@ -68,7 +68,20 @@ pub(crate) fn write_value(w: &mut ByteWriter, value: &Value, keys: &Keys) -> Res
             }
         }
         Value::Table(table) => {
-            w.u8(kind::TABLE);
+            // R239: a Table with calculated fields brings their formulas,
+            // and its calculated cells are Empty.
+            let mut formulas = Vec::new();
+            for (field, input) in table.field_formulas() {
+                let Input::Text(text) = input else {
+                    return Err(EngineError::InvalidShape);
+                };
+                formulas.push((field, text.clone()));
+            }
+            w.u8(if formulas.is_empty() {
+                kind::TABLE
+            } else {
+                kind::CALCULATED_TABLE
+            });
             w.count(table.fields().len());
             for field in table.fields() {
                 w.u32(field.id.0);
@@ -77,17 +90,37 @@ pub(crate) fn write_value(w: &mut ByteWriter, value: &Value, keys: &Keys) -> Res
             w.count(table.row_count());
             for row in 0..table.row_count() {
                 for field in table.fields() {
-                    match table.get(row, field.id) {
-                        Some(slot) => write_slot_value(w, slot, keys)?,
+                    match table.kept(row, field.id) {
+                        Some(slot) => write_slot_value(w, &slot, keys)?,
                         None => w.u8(kind::EMPTY),
                     }
                 }
+            }
+            if !formulas.is_empty() {
+                write_field_formulas(w, &formulas);
             }
         }
         // A Grid is read only through windows (R111).
         Value::Grid(_) => return Err(EngineError::InvalidShape),
     }
     Ok(())
+}
+
+/// Calculated fields (R239): a count, then each field's id and its
+/// formula's text.
+pub(crate) fn write_field_formulas(w: &mut ByteWriter, formulas: &[(FieldId, String)]) {
+    w.count(formulas.len());
+    for (field, text) in formulas {
+        w.u32(field.0);
+        w.text(text);
+    }
+}
+
+pub(crate) fn read_field_formulas(r: &mut ByteReader<'_>) -> Result<Vec<(FieldId, String)>, EngineError> {
+    let count = r.count(8)?;
+    (0..count)
+        .map(|_| Ok((FieldId(r.u32()?), r.text()?.to_string())))
+        .collect()
 }
 
 /// An Object's keys and values, in order (R27).
@@ -226,7 +259,7 @@ fn read_nested(r: &mut ByteReader<'_>, keys: &mut KeyTable<'_>, depth: usize) ->
             }
             Value::from(array)
         }
-        kind::TABLE => {
+        kind::TABLE | kind::CALCULATED_TABLE => {
             let count = r.count(8)?;
             let mut fields = Vec::with_capacity(count);
             for _ in 0..count {
@@ -252,13 +285,14 @@ fn read_nested(r: &mut ByteReader<'_>, keys: &mut KeyTable<'_>, depth: usize) ->
                 }
                 stored.push((cells, None, None));
             }
-            Value::from(Table::from_parts(
-                fields,
-                next,
-                stored,
-                BTreeMap::new(),
-                BTreeMap::new(),
-            )?)
+            let table = Table::from_parts(fields, next, stored, BTreeMap::new(), BTreeMap::new())?;
+            let formulas = if byte == kind::CALCULATED_TABLE {
+                read_field_formulas(r)?
+            } else {
+                Vec::new()
+            };
+            let texts = formulas.into_iter().map(|(field, text)| (field, Input::Text(text)));
+            Value::from(table.with_field_formulas(texts.collect())?)
         }
         // Write-only, and only as a block's `data` (R111).
         kind::EMPTY_GRID => return Err(EngineError::InvalidShape),

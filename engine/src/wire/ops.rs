@@ -369,6 +369,11 @@ fn write_operation(w: &mut ByteWriter, operation: &Operation, keys: &Keys) -> Re
             write_some_address(w, table, keys);
             write_filters(w, filters, keys)?;
         }
+        Operation::SetFieldFormula { table, field, text } => {
+            write_some_address(w, table, keys);
+            w.u32(field.0);
+            write_optional_text(w, text.as_deref());
+        }
         Operation::SetLineValidation {
             at,
             axis,

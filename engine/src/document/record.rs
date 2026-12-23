@@ -20,6 +20,7 @@ use crate::address::Address;
 use crate::comments::{Comment, CommentId};
 use crate::document::{Block, BlockId, Document, Sheet, SheetId};
 use crate::error::EngineError;
+use crate::field_formulas::FieldFormulaEntry;
 use crate::graph::Rect;
 use crate::grid::Removed;
 use crate::lines::{Axis, LineShift};
@@ -136,6 +137,9 @@ pub(crate) enum Entry {
     /// Rows of a Table added or removed, put in another order or filtered
     /// (R240), without the rest of the Table.
     Rows(RowsEntry),
+    /// A calculated field's formula set, changed, rewritten or removed
+    /// (R239).
+    FieldFormula(FieldFormulaEntry),
 }
 
 /// What a transaction, an undo or a redo changed (R107): what the page reads
@@ -203,10 +207,10 @@ impl Document {
         let Some(index) = self.journal_len() else {
             return change(self);
         };
-        let before = self.peek(at);
+        let before = self.recorded(at);
         let key = self.key_place(at);
         let result = change(self);
-        let after = self.peek(at);
+        let after = self.recorded(at);
         if !same_option(before.as_ref(), after.as_ref(), same_slot) {
             let key = key.or_else(|| self.key_place(at));
             self.journal_insert(

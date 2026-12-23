@@ -1729,6 +1729,18 @@ described in [docs/](../docs).
   `invalid_shape`. A comment id the document doesn't have answers
   `missing_comment`. The change record holds the comment before and after
   (R101), so it is one undo step.
+- **R239.** A Table field may be calculated: it holds a formula, kept by
+  field id, and every cell under it has that formula. `set_field_formula`
+  sets, changes or removes it. Setting it replaces what the cells held;
+  removing it leaves them Empty; each is one undo step. A row added by any
+  operation is calculated. A write to a calculated cell answers
+  `calculated_field`, and so does taking its content away with `move_cells`;
+  its style and validation can change. `copy_cells`, `fill` and `move_cells`
+  into a Table skip calculated cells, and answer `calculated_field` when every
+  cell they would write is one. The field's formula is rewritten wherever a
+  cell's formula is. In a locked block `set_field_formula` answers
+  `block_locked`, and added rows are still calculated. This adds the engine
+  error kind `calculated_field`.
 - **R240.** Undo records for a Table's rows. Adds to R101. `insert_rows`
   and `delete_rows` go in the change record as the rows added or removed, each
   with its position, cells, style and height. `sort_rows` and `reorder_rows` go
@@ -1807,6 +1819,18 @@ address (R40):
 - `move_cells`: moves a rectangle of cells, as cut and paste does (R154).
   On the wire as `copy_cells`.
 - `set_filters`: puts a list of filters in place of a Table's (R155).
+- `set_field_formula`: sets, changes or removes the formula of a Table's
+  field (R239). On the wire: the Table's address; the field id, 4 bytes;
+  then the formula as Text, or Empty to remove it (R111's kind byte, then
+  the text). A Table with calculated fields travels as value kind 15: what
+  kind 12 holds, with their cells Empty, then a count and each calculated
+  field's id, 4 bytes, and formula text. In the outline each block ends,
+  after its column looks (R229), with the calculated fields of its data's
+  Table: a count, then each one's id, 4 bytes, and formula text. In the
+  file such a Table is tag 64 (R195): its length, then what tag 14 holds,
+  with their cells Empty, then a count and each calculated field's id and
+  formula, a text id. So the format becomes 0.9 with a step that changes
+  nothing (R231), and each formula is saved once.
 - `rename_property`: renames a key where it stands; what reads it follows
   (R159).
 - `set_comment`: puts an Object in place of a comment's, keeping its id

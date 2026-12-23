@@ -1,5 +1,6 @@
 //! R102: a sealed record's slots, Objects and values.
 
+use crate::field_formulas::FieldFormulaEntry;
 use crate::filters::RowFilter;
 use crate::kinds::ErrorKind;
 use crate::object::Object;
@@ -11,7 +12,13 @@ use crate::wire::seal::Sealer;
 
 impl Sealer {
     pub(super) fn slot(&mut self, slot: &Slot) {
-        match &slot.input {
+        self.input(&slot.input);
+        self.option_u32(slot.style.map(|id| id.0));
+        self.option_u32(slot.validation.map(|id| id.0));
+    }
+
+    fn input(&mut self, input: &Input) {
+        match input {
             Input::Value(value) => {
                 self.u8(0);
                 self.value(value);
@@ -26,8 +33,6 @@ impl Sealer {
                 self.value(&Value::Empty);
             }
         }
-        self.option_u32(slot.style.map(|id| id.0));
-        self.option_u32(slot.validation.map(|id| id.0));
     }
 
     pub(super) fn object(&mut self, object: &Object) {
@@ -108,7 +113,10 @@ impl Sealer {
                 self.lines(array.column_styles().map(|(line, id)| (line as u32, id.0)));
             }
             Value::Table(table) => {
-                self.u8(12);
+                // R239: a Table with calculated fields has their formulas
+                // after the rest, and its calculated cells are Empty.
+                let calculated = table.field_formulas().count();
+                self.u8(if calculated == 0 { 12 } else { 14 });
                 self.count(table.fields().len());
                 for field in table.fields() {
                     self.u32(field.id.0);
@@ -118,8 +126,8 @@ impl Sealer {
                 self.count(table.row_count());
                 for row in 0..table.row_count() {
                     for field in table.fields() {
-                        match table.get(row, field.id) {
-                            Some(slot) => self.slot(slot),
+                        match table.kept(row, field.id) {
+                            Some(slot) => self.slot(&slot),
                             None => self.slot(&Slot::empty()),
                         }
                     }
@@ -131,6 +139,13 @@ impl Sealer {
                 self.lines(widths.iter().map(|(field, units)| (field.0, *units)));
                 self.lines(table.field_validations().map(|(field, id)| (field.0, id.0)));
                 self.filters(table.filters());
+                if calculated > 0 {
+                    self.count(calculated);
+                    for (field, input) in table.field_formulas() {
+                        self.u32(field.0);
+                        self.input(input);
+                    }
+                }
             }
             Value::Grid(grid) => {
                 self.u8(13);
@@ -190,6 +205,21 @@ impl Sealer {
                 self.filters(before);
                 self.filters(after);
             }
+        }
+    }
+
+    /// A calculated field's formula before and after, and what its cells
+    /// held (R239).
+    pub(super) fn field_formula_entry(&mut self, entry: &FieldFormulaEntry) {
+        self.address(&entry.at);
+        self.u32(entry.field.0);
+        self.count(entry.count);
+        self.option(entry.before.as_ref(), Sealer::input);
+        self.option(entry.after.as_ref(), Sealer::input);
+        self.count(entry.held.len());
+        for (row, input) in &entry.held {
+            self.u32(*row);
+            self.input(input);
         }
     }
 
