@@ -139,11 +139,12 @@ fn value(v: &Value, out: &mut String) {
             for field in table.fields() {
                 let _ = write!(
                     out,
-                    "{} {:?} {:?} {:?};",
+                    "{} {:?} {:?} {:?} {:?};",
                     field.id.0,
                     field.name,
                     table.field_style(field.id),
-                    table.field_width(field.id)
+                    table.field_width(field.id),
+                    table.field_validation(field.id)
                 );
             }
             for filter in table.filters() {

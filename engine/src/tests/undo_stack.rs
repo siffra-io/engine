@@ -11,7 +11,7 @@
 
 use super::fingerprint::{fingerprint, namespace_fits};
 use super::recalc::functions;
-use super::undo_fuzz::{KINDS, Random, World, add_and_fill, diff, feeds_back, start, with_new_ids};
+use super::undo_fuzz::{KINDS, Random, World, add_and_fill, diff, feeds_back, on_every_core, start, with_new_ids};
 use crate::*;
 
 /// One record on the app's stack, with the documents before and after it.
@@ -35,6 +35,8 @@ struct Tally {
 fn edit(random: &mut Random, world: &World, doc: &Document) -> Vec<Operation> {
     let mut operations = if random.chance(10) {
         add_and_fill(random, world)
+    } else if random.chance(4) {
+        world.row_operations(random, doc)
     } else {
         (0..random.below(4) + 1)
             .map(|_| {
@@ -189,8 +191,14 @@ fn r104_an_apps_undo_stack_with_new_edits_and_records_out_of_order() {
         .and_then(|n| n.parse().ok())
         .unwrap_or(40);
     let mut tally = Tally::default();
-    for seed in 1..=documents {
-        run_one(seed, 40, &mut tally);
+    for part in on_every_core(documents, |seed, tally| run_one(seed, 40, tally)) {
+        tally.documents += part.documents;
+        tally.edits += part.edits;
+        tally.undos += part.undos;
+        tally.redos += part.redos;
+        tally.out_of_order += part.out_of_order;
+        tally.refused += part.refused;
+        tally.mismatches.extend(part.mismatches);
     }
     if documents > 40 {
         eprintln!(

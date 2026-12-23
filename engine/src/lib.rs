@@ -63,6 +63,8 @@ mod tests;
 
 pub use address::{Address, Keys, Reference, Step};
 pub use document::Document;
+#[cfg(feature = "bench")]
+pub use document::table_rows_bench::main as table_rows_bench;
 pub use error::{EngineError, Question};
 pub use eval::Call;
 pub use eval_numbers::Numbers;
