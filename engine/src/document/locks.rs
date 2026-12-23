@@ -1,14 +1,14 @@
 //! R221, R222: locks. A lock is a guard against slips, not security:
 //! it stops changes and never reading. A block is locked while its
-//! `_locked` property holds TRUE, and takes values only; a sheet
-//! holds its own lock. Who is asking is a setting of the session
+//! `_locked` property holds TRUE, and takes values only: in its cells and
+//! in the Properties its `_inputs` lists (R243). A sheet holds its own lock. Who is asking is a setting of the session
 //! (`Access`), as the time budget is.
 
 use std::collections::BTreeMap;
 
 use crate::address::{Address, Root, Step};
 use crate::copy::{Copied, DataKind};
-use crate::document::{BlockId, DATA, Document, LOCKED, SheetId};
+use crate::document::{BlockId, DATA, Document, INPUTS, LOCKED, SheetId};
 use crate::error::EngineError;
 use crate::field_formulas::FieldFormulaEntry;
 use crate::record::{Entry, Record};
@@ -117,7 +117,7 @@ impl Document {
     }
 
     /// R221: a value typed at `at`. A locked block takes it only in a cell
-    /// of its `data` that holds no formula now.
+    /// of its `data`, or an input field (R243), that holds no formula now.
     fn value_cell(&self, at: &Address) -> Result<(), EngineError> {
         let Root::Block(block) = at.root else {
             return Ok(());
@@ -128,7 +128,13 @@ impl Document {
         if !self.bound(block) {
             return Ok(());
         }
-        if !self.in_data(at) || at.path.len() < 2 {
+        if self.is_input(block, at) {
+            return match self.peek(at) {
+                Some(slot) if !is_formula(&slot) => Ok(()),
+                _ => Err(EngineError::BlockLocked),
+            };
+        }
+        if !self.in_data(at) || at.path.len() < 2 || self.holds_settings(block) {
             return Err(EngineError::BlockLocked);
         }
         for depth in 2..=at.path.len() {
@@ -143,11 +149,42 @@ impl Document {
         Ok(())
     }
 
+    /// R243: whether `at` is a Property the block's `_inputs` lists. `data`
+    /// and a hidden property count for nothing there.
+    fn is_input(&self, block: BlockId, at: &Address) -> bool {
+        let [Step::Key(key)] = at.path[..] else {
+            return false;
+        };
+        let Some(name) = self.keys.key(key) else {
+            return false;
+        };
+        if name.starts_with('_') || crate::case::same(name, DATA) {
+            return false;
+        }
+        let inputs = self.block(block).and_then(|block| block.get(INPUTS));
+        let Some(Value::List(list)) = inputs.and_then(Slot::value) else {
+            return false;
+        };
+        (0..list.len())
+            .filter_map(|at| list.get(at)?.value())
+            .any(|listed| matches!(listed, Value::Literal(Literal::Text(listed)) if crate::case::same(listed, name)))
+    }
+
+    /// R243: whether the block's `data` is an Object. It holds settings, a
+    /// Form's or a Chart's, and no cells, so a lock closes all of it.
+    fn holds_settings(&self, block: BlockId) -> bool {
+        let data = self.block(block).and_then(|block| block.get(DATA));
+        matches!(data.and_then(Slot::value), Some(Value::Object(_)))
+    }
+
     /// Rows of a Table or items of a List stay open in a locked block's
-    /// `data`; anywhere else in it they are closed.
+    /// `data`; anywhere else in it, and in an Object there (R243), they are
+    /// closed.
     fn lines_open(&self, at: &Address) -> Result<(), EngineError> {
         match at.root {
-            Root::Block(block) if self.bound(block) && !self.in_data(at) => Err(EngineError::BlockLocked),
+            Root::Block(block) if self.bound(block) && (!self.in_data(at) || self.holds_settings(block)) => {
+                Err(EngineError::BlockLocked)
+            }
             _ => Ok(()),
         }
     }
