@@ -1763,6 +1763,27 @@ described in [docs/](../docs).
   the order it starts from. Otherwise the answer is `record_mismatch` and
   nothing changes. R140's field operations, and pastes and fills into a Table
   (R149, R204), still record the Table's value before and after.
+- **R241.** `PREVIOUS([@Field])` is the field's cell one row above the
+  formula's own row, and `NEXT([@Field])` one row below. Adds to R153 and
+  R154. A second argument, a whole number of 1 or more written in the formula,
+  is how many rows. The first argument is one same-row field (R153) and nothing
+  else. Any other argument answers `invalid_neighbour`. Both are references to
+  one cell, kept by field and distance: they are known before anything is
+  calculated and are never volatile. They count rows by position, those a
+  filter hides included, so after a sort, an insert or a delete they read the
+  new neighbour. Where there is no row they read Empty. Outside a Table they
+  answer `outside_table`. In a rule or a look the field is kept by name, as
+  R153 keeps it. A formula moved out of its Table keeps the cell it read, or
+  `#REF!` when there was none. The tidy text is `PREVIOUS([@Field])` and
+  `PREVIOUS([@Field], 12)`. This adds the engine error kind
+  `invalid_neighbour`.
+- **R242.** A Table that is a block's `data` may have an opening row: the
+  block's hidden property `_opening`, an Object with one entry per field, `f`
+  and the field's id. The place one above the first row, as `PREVIOUS` (R241)
+  counts, is the field's entry there, or Empty when there is none. It is not
+  one of the Table's rows: it has no position, and sorting, filters, ranges and
+  row operations leave it alone. An entry holds a value or a formula of its
+  own, also in a calculated field (R239).
 
 ## Commands
 

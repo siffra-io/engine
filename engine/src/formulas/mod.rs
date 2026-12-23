@@ -98,6 +98,28 @@ impl Document {
     /// Compiling doesn't place the formula: put it in a slot with
     /// `Slot::from(formula)`.
     pub(crate) fn compile(&mut self, text: &str, at: &Address, functions: &Functions) -> Result<Formula, EngineError> {
+        self.compile_text(text, at, functions, false)
+    }
+
+    /// `compile` for a text a file holds: a formula an older engine took,
+    /// and this one refuses, still opens (R199). A `[@Field]` in a property
+    /// reads `#REF!`, as it did.
+    pub(crate) fn compile_saved(
+        &mut self,
+        text: &str,
+        at: &Address,
+        functions: &Functions,
+    ) -> Result<Formula, EngineError> {
+        self.compile_text(text, at, functions, true)
+    }
+
+    fn compile_text(
+        &mut self,
+        text: &str,
+        at: &Address,
+        functions: &Functions,
+        saved: bool,
+    ) -> Result<Formula, EngineError> {
         if text.chars().count() > MAX_FORMULA_CHARS {
             return Err(EngineError::OutOfRange);
         }
@@ -105,6 +127,8 @@ impl Document {
             Root::Block(id) => Some(id),
             Root::Name(_) => None,
         };
+        let outside_table =
+            !saved && matches!(at.path.first(), Some(Step::Key(key)) if self.keys.id(DATA) != Some(*key));
         let node = Compiler {
             doc: self,
             functions,
@@ -113,6 +137,8 @@ impl Document {
             origin: origin(at),
             own,
             any_block: false,
+            outside_table,
+            saved,
             depth: 0,
             locals: Vec::new(),
         }
@@ -123,7 +149,13 @@ impl Document {
     /// Compiles a validation object's or a look's formula: it is checked against a cell, so its text is written as
     /// if that cell were A1, and a bare `B3` means the checked cell's own
     /// block, whichever it is.
-    pub(crate) fn compile_for_check(&mut self, text: &str, functions: &Functions) -> Result<Formula, EngineError> {
+    /// `saved` when a file holds it, as `compile_saved` says.
+    pub(crate) fn compile_for_check(
+        &mut self,
+        text: &str,
+        functions: &Functions,
+        saved: bool,
+    ) -> Result<Formula, EngineError> {
         if text.chars().count() > MAX_FORMULA_CHARS {
             return Err(EngineError::OutOfRange);
         }
@@ -135,6 +167,8 @@ impl Document {
             origin: (0, 0),
             own: None,
             any_block: true,
+            outside_table: false,
+            saved,
             depth: 0,
             locals: Vec::new(),
         }
@@ -445,6 +479,8 @@ impl Document {
             origin: origin(at),
             own,
             any_block: false,
+            outside_table: false,
+            saved: false,
             depth: 0,
             locals: Vec::new(),
         }

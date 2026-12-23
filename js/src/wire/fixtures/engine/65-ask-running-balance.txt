@@ -1,0 +1,87 @@
+ask request #65
+Ask(
+    [
+        Evaluate {
+            text: "=Ledger[Total][1]",
+            at: Address {
+                root: Block(
+                    BlockId(
+                        0,
+                    ),
+                ),
+                path: [
+                    Key(
+                        KeyId(
+                            4294967295,
+                        ),
+                    ),
+                    Cell(
+                        0,
+                        1,
+                    ),
+                ],
+            },
+            overrides: [],
+        },
+        Evaluate {
+            text: "=Ledger[Total][2]",
+            at: Address {
+                root: Block(
+                    BlockId(
+                        0,
+                    ),
+                ),
+                path: [
+                    Key(
+                        KeyId(
+                            4294967295,
+                        ),
+                    ),
+                    Cell(
+                        0,
+                        1,
+                    ),
+                ],
+            },
+            overrides: [],
+        },
+    ],
+)
+
+ask answer #65
+Ask(
+    [
+        (
+            Evaluate,
+            Ok(
+                Evaluate(
+                    Evaluation {
+                        flags: 0,
+                        value: Literal(
+                            Number(
+                                103.0,
+                            ),
+                        ),
+                        overrides: [],
+                    },
+                ),
+            ),
+        ),
+        (
+            Evaluate,
+            Ok(
+                Evaluate(
+                    Evaluation {
+                        flags: 0,
+                        value: Literal(
+                            Number(
+                                107.0,
+                            ),
+                        ),
+                        overrides: [],
+                    },
+                ),
+            ),
+        ),
+    ],
+)

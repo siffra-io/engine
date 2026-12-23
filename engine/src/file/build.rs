@@ -213,6 +213,8 @@ pub(crate) fn build(
                 continue;
             }
             damaged(doc.set_property(block, &key, slot))?;
+            let at = Address::block(block).then(Step::Key(doc.keys.intern(&key)));
+            doc.intern_opening_at(&at);
         }
     }
     if !cells.is_empty() {
@@ -278,7 +280,7 @@ fn grid_cells(
                     None => {
                         let (text, at_row, at_column) = formulas.get(index as usize).ok_or(EngineError::DamagedFile)?;
                         let at = base.clone().then(Step::Cell(*at_row, *at_column));
-                        let formula = damaged(doc.compile(text, &at, functions))?;
+                        let formula = damaged(doc.compile_saved(text, &at, functions))?;
                         compiled.insert(index, formula.clone());
                         formula
                     }
@@ -310,7 +312,7 @@ pub(crate) fn compile_at(
     }
     match &mut slot.input {
         Input::Text(text) => {
-            let formula = doc.compile(text, at, functions)?;
+            let formula = doc.compile_saved(text, at, functions)?;
             slot.input = Input::Formula(formula);
         }
         Input::Value(value) => match value {

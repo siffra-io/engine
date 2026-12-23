@@ -1,0 +1,89 @@
+apply request #66
+Apply(
+    Transaction {
+        operations: [
+            AddBlock,
+            SetProperty {
+                at: Address {
+                    root: Block(
+                        BlockId(
+                            9223372036854775808,
+                        ),
+                    ),
+                    path: [
+                        Key(
+                            "data",
+                        ),
+                    ],
+                },
+                slot: Slot {
+                    input: Value(
+                        Table(
+                            Table {
+                                fields: [
+                                    Field {
+                                        id: FieldId(
+                                            0,
+                                        ),
+                                        name: "Item",
+                                    },
+                                    Field {
+                                        id: FieldId(
+                                            1,
+                                        ),
+                                        name: "Qty",
+                                    },
+                                    Field {
+                                        id: FieldId(
+                                            2,
+                                        ),
+                                        name: "Total",
+                                    },
+                                ],
+                                rows: [],
+                                order: [],
+                                free: [],
+                                next_field: 3,
+                                depth: 1,
+                                field_styles: {},
+                                field_widths: {},
+                                field_validations: {},
+                                field_formulas: {},
+                                filters: [],
+                            },
+                        ),
+                    ),
+                    style: None,
+                    validation: None,
+                },
+            },
+            SetFieldFormula {
+                table: Address {
+                    root: Block(
+                        BlockId(
+                            9223372036854775808,
+                        ),
+                    ),
+                    path: [
+                        Key(
+                            "data",
+                        ),
+                    ],
+                },
+                field: FieldId(
+                    2,
+                ),
+                text: Some(
+                    "=NEXT([@Qty], 0)",
+                ),
+            },
+        ],
+    },
+)
+
+apply answer #66
+Apply(
+    Err(
+        InvalidNeighbour,
+    ),
+)

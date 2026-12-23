@@ -123,6 +123,8 @@ export const STATUSES = [
   'missing_named_style',
   /** R239: a write to a calculated cell. */
   'calculated_field',
+  /** R241: PREVIOUS or NEXT with an argument it doesn't take. */
+  'invalid_neighbour',
 ] as const;
 export type EngineErrorName = (typeof STATUSES)[number];
 

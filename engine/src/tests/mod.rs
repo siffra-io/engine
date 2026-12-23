@@ -104,6 +104,7 @@ mod lookups;
 mod move_cells;
 mod move_fuzz;
 mod named_styles;
+mod neighbours;
 mod new_ids;
 mod number_runs;
 mod order_stand_ins;
@@ -180,7 +181,7 @@ pub(crate) trait AddressOf {
 impl AddressOf for Document {
     fn address(&mut self, text: &str) -> Result<Address, EngineError> {
         use crate::read::{Context, Place};
-        let formula = self.compile_for_check(&format!("={text}"), &Functions::new())?;
+        let formula = self.compile_for_check(&format!("={text}"), &Functions::new(), false)?;
         let mut tree = formula.tree();
         while let Node::Group(inner) = tree {
             tree = inner;

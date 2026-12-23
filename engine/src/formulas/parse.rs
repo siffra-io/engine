@@ -31,6 +31,11 @@ pub(crate) struct Compiler<'a> {
     /// A validation object's or a look's formula: a plain cell means the
     /// checked cell's block, whichever it is.
     pub(crate) any_block: bool,
+    /// The formula sits in a property of its block other than `data`, so it
+    /// is on no row of the block's Table (R153).
+    pub(crate) outside_table: bool,
+    /// The text comes from a file, which keeps what older rules let in.
+    pub(crate) saved: bool,
     /// How many groups, calls, array literals and unary operators the reader
     /// is inside (R90, gate 5).
     pub(crate) depth: usize,
@@ -323,6 +328,15 @@ impl<'a> Compiler<'a> {
         }
         if name.eq_ignore_ascii_case("LAMBDA") {
             return self.lambda_form();
+        }
+        if name.eq_ignore_ascii_case("PREVIOUS") || name.eq_ignore_ascii_case("NEXT") {
+            let inside = self.at;
+            match self.neighbour(name.eq_ignore_ascii_case("PREVIOUS")) {
+                // A file saved before R241 can hold the word as a function
+                // there never was: it still reads as that.
+                Err(EngineError::InvalidNeighbour) if self.saved => self.at = inside,
+                read => return read,
+            }
         }
         self.enter()?;
         let arguments = self.arguments();

@@ -22,7 +22,7 @@ fn fixed(reference: &FormulaRef) -> bool {
     };
     let steps = reference.path.iter().all(|step| match step {
         RefStep::Cell(cell) => absolute(&cell.row) && absolute(&cell.column),
-        RefStep::Here(_) | RefStep::HereName(_) => false,
+        RefStep::Here(_) | RefStep::HereName(_) | RefStep::Neighbour(..) | RefStep::NeighbourName(..) => false,
         _ => true,
     });
     let range = match &reference.range {

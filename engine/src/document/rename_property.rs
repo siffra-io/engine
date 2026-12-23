@@ -186,7 +186,12 @@ impl Document {
             // doesn't follow a key renamed inside one row's cell.
             let calculated = self.field_formula_over(&reader).is_some();
             let one_row = |reference: &FormulaRef| {
-                let same_row = |step: &RefStep| matches!(step, RefStep::Here(_) | RefStep::HereName(_));
+                let same_row = |step: &RefStep| {
+                    matches!(
+                        step,
+                        RefStep::Here(_) | RefStep::HereName(_) | RefStep::Neighbour(..) | RefStep::NeighbourName(..)
+                    )
+                };
                 calculated && reference.path.iter().any(same_row)
             };
             let mut change = |reference: &FormulaRef| {
@@ -215,7 +220,7 @@ impl Document {
             | Place::Range(address, ..)
             | Place::Untyped(address, ..)
             | Place::Spilled(address) => address,
-            Place::Gone(_) => return None,
+            Place::Gone(_) | Place::Vacant { .. } => return None,
         };
         if address.root != rename.old.root || !address.path.starts_with(&rename.old.path) {
             return None;

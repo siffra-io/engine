@@ -70,6 +70,8 @@ impl Document {
             from_fields: self.field_ids(from),
             to_fields: self.field_ids(to),
             calculated: self.calculated_columns(to),
+            from_rows: self.table_rows(from),
+            openings: self.openings(from),
             data: self.keys.intern(DATA),
             named: (self.block_name(from).is_some(), self.block_name(to).is_some()),
         };
@@ -220,7 +222,15 @@ impl Document {
         }
     }
 
-    fn field_ids(&self, block: BlockId) -> Vec<FieldId> {
+    /// How many rows the block's Table has; 0 when its data isn't one.
+    fn table_rows(&self, block: BlockId) -> u32 {
+        match self.data_value(block) {
+            Some(Value::Table(table)) => table.row_count() as u32,
+            _ => 0,
+        }
+    }
+
+    pub(crate) fn field_ids(&self, block: BlockId) -> Vec<FieldId> {
         match self.data_value(block) {
             Some(Value::Table(table)) => table.fields().iter().map(|field| field.id).collect(),
             _ => Vec::new(),

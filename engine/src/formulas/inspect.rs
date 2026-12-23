@@ -130,7 +130,7 @@ impl Document {
             // `B3#` is a reference when B3 holds a formula, whatever it
             // answers (as Excel's ISREF does).
             Place::Spilled(address) if self.formula_at(&address).is_some() => Inspected::Range { formula: true },
-            Place::Spilled(_) | Place::Gone(_) | Place::Untyped(..) => Inspected::NotReference,
+            Place::Spilled(_) | Place::Gone(_) | Place::Vacant { .. } | Place::Untyped(..) => Inspected::NotReference,
         }
     }
 

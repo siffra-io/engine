@@ -71,7 +71,7 @@ impl Document {
                 status: resolve::NOT_BOUND,
                 ..MISSING
             },
-            Place::Gone(_) | Place::Untyped(..) => MISSING,
+            Place::Gone(_) | Place::Vacant { .. } | Place::Untyped(..) => MISSING,
             Place::Spilled(cell) => {
                 let Some((&Step::Cell(row, column), grid)) = cell.path.split_last() else {
                     return MISSING;

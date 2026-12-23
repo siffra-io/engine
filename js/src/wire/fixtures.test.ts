@@ -151,6 +151,21 @@ describe('wire fixtures', () => {
     if (refused.kind !== 'apply') throw new Error('an apply');
     expect(refused.result.ok ? null : refused.result.refused.error).toBe('calculated_field');
   });
+  it('64 to 66: a running balance starts from the opening row, and a wrong distance is refused (R241, R242)', () => {
+    const applied = readReply(file('64-apply-running-balance.answer.bin')).reply;
+    if (applied.kind !== 'apply' || !applied.result.ok) throw new Error('an apply');
+    const { reply } = readReply(file('65-ask-running-balance.answer.bin'));
+    if (reply.kind !== 'ask') throw new Error('answers');
+    expect(
+      reply.answers.map((answer) => (answer.ok && answer.value.q === 'evaluate' ? answer.value.value : null)),
+    ).toEqual([
+      { kind: 'number', value: 103 },
+      { kind: 'number', value: 107 },
+    ]);
+    const refused = readReply(file('66-apply-invalid-neighbour.answer.bin')).reply;
+    if (refused.kind !== 'apply') throw new Error('an apply');
+    expect(refused.result.ok ? null : refused.result.refused.error).toBe('invalid_neighbour');
+  });
   it('08-save: answers the file and the parts it left out (R199)', () => {
     const { reply } = readReply(file('08-save.answer.bin'));
     if (reply.kind !== 'save' || !reply.result.ok) throw new Error('a saved file');

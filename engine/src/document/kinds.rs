@@ -231,6 +231,8 @@ pub enum EngineErrorKind {
     /// The cell belongs to a calculated field: its content is the field's
     /// formula.
     CalculatedField,
+    /// `PREVIOUS` and `NEXT` take one `[@Field]` and how many rows.
+    InvalidNeighbour,
 }
 
 impl EngineErrorKind {
@@ -270,6 +272,7 @@ impl EngineErrorKind {
         EngineErrorKind::OwnerOnly,
         EngineErrorKind::MissingNamedStyle,
         EngineErrorKind::CalculatedField,
+        EngineErrorKind::InvalidNeighbour,
     ];
 
     /// The name `SPEC.md` uses for this kind.
@@ -309,6 +312,7 @@ impl EngineErrorKind {
             EngineErrorKind::OwnerOnly => "owner_only",
             EngineErrorKind::MissingNamedStyle => "missing_named_style",
             EngineErrorKind::CalculatedField => "calculated_field",
+            EngineErrorKind::InvalidNeighbour => "invalid_neighbour",
         }
     }
 }

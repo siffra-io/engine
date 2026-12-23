@@ -112,7 +112,7 @@ impl Document {
                 let place = self.retype(address, &steps, range);
                 self.found_in(place, error)
             }
-            Place::Gone(_) => None,
+            Place::Gone(_) | Place::Vacant { .. } => None,
         }
     }
 

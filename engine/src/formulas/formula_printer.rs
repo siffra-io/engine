@@ -297,6 +297,17 @@ impl Printer<'_> {
                     text.push_str(&format!("[@{}]", here_field(name)));
                     address = None;
                 }
+                RefStep::Neighbour(field, away) => {
+                    let Some(name) = self.field_name(address.as_ref(), *field) else {
+                        return Ok(BROKEN.to_string());
+                    };
+                    text.push_str(&away.text(&format!("[@{}]", here_field(&name))));
+                    address = None;
+                }
+                RefStep::NeighbourName(name, away) => {
+                    text.push_str(&away.text(&format!("[@{}]", here_field(name))));
+                    address = None;
+                }
             }
         }
         if let (Some(RangePart::Cells { .. }), Some(address)) = (&reference.range, &address)
@@ -377,8 +388,14 @@ impl Printer<'_> {
             RefStep::Key(_) => !matches!(value, Value::Object(_)),
             RefStep::Cell(_) => !matches!(value, Value::Grid(_)),
             RefStep::Position(_) => !matches!(value, Value::List(_) | Value::Array(_) | Value::Table(_)),
-            RefStep::FieldName(_) | RefStep::HereName(_) => !matches!(value, Value::Table(_)),
-            RefStep::Item(_) | RefStep::Element(..) | RefStep::Field(..) | RefStep::Here(_) => false,
+            RefStep::FieldName(_) | RefStep::HereName(_) | RefStep::NeighbourName(..) => {
+                !matches!(value, Value::Table(_))
+            }
+            RefStep::Item(_)
+            | RefStep::Element(..)
+            | RefStep::Field(..)
+            | RefStep::Here(_)
+            | RefStep::Neighbour(..) => false,
         }
     }
 

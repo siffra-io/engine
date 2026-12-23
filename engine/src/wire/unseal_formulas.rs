@@ -5,7 +5,7 @@ use crate::address::KeyId;
 use crate::document::BlockId;
 use crate::error::EngineError;
 use crate::formula::{
-    Bracket, CellRef, Coord, Extent, FormulaRef, Lambda, LambdaParam, Node, Prefix, RangePart, RefStep, Target,
+    Away, Bracket, CellRef, Coord, Extent, FormulaRef, Lambda, LambdaParam, Node, Prefix, RangePart, RefStep, Target,
 };
 use crate::functions::FunctionId;
 use crate::names::NameId;
@@ -83,6 +83,15 @@ impl Unsealer<'_> {
         })
     }
 
+    fn away(&mut self) -> Opened<Away> {
+        let down = self.bool()?;
+        Ok(match self.u32()? {
+            0 => return Err(EngineError::RecordMismatch),
+            by if down => Away::Down(by),
+            by => Away::Up(by),
+        })
+    }
+
     fn formula_ref(&mut self) -> Opened<FormulaRef> {
         let target = match self.u8()? {
             0 => Target::Block(BlockId(self.u64()?)),
@@ -107,6 +116,11 @@ impl Unsealer<'_> {
                 6 => RefStep::FieldName(self.text()?),
                 7 => RefStep::Here(FieldId(self.u32()?)),
                 8 => RefStep::HereName(self.text()?),
+                9 => RefStep::Neighbour(FieldId(self.u32()?), self.away()?),
+                10 => {
+                    let name = self.text()?;
+                    RefStep::NeighbourName(name, self.away()?)
+                }
                 _ => return Err(EngineError::RecordMismatch),
             });
         }

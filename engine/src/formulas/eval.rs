@@ -181,7 +181,7 @@ impl<'a> Evaluator<'a> {
         };
         match self.doc.place(&cut, self.ctx) {
             Place::Slot(address) => self.doc.walk(&address).is_ok(),
-            Place::Gone(_) | Place::Untyped(..) => false,
+            Place::Gone(_) | Place::Vacant { .. } | Place::Untyped(..) => false,
             Place::Spilled(_) | Place::Range(..) => true,
         }
     }
@@ -233,6 +233,8 @@ impl<'a> Evaluator<'a> {
         }
         match place {
             Place::Gone(kind) => Ok(self.error(kind)),
+            Place::Vacant { gone: true, .. } => Ok(self.error(ErrorKind::Ref)),
+            Place::Vacant { .. } => Ok(Value::Empty),
             Place::Slot(address) => self.doc.read_value(&address, self.ctx),
             // `B3#` is the whole spill; `#REF!` when B3 doesn't spill.
             Place::Spilled(address) => Ok(self
@@ -481,6 +483,8 @@ impl Call<'_, '_> {
                 cells.iter().for_each(|(_, _, value)| visit(value));
             }
             Place::Gone(kind) => visit(&explained(eval.error(kind))),
+            Place::Vacant { gone: true, .. } => visit(&explained(eval.error(ErrorKind::Ref))),
+            Place::Vacant { .. } => each_in(&Value::Empty, visit),
             Place::Untyped(..) => visit(&explained(eval.error(ErrorKind::Ref))),
             Place::Slot(address) => each_in(&explained(eval.doc.read_value(&address, eval.ctx)?), visit),
             Place::Spilled(address) => match eval.doc.spilled_whole(&address) {

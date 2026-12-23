@@ -38,6 +38,10 @@ pub(crate) struct CellMove {
     /// The target's calculated columns, which the move passes over (R239):
     /// a cell that would land in one is lost.
     pub(crate) calculated: Vec<u32>,
+    /// The source Table's rows, and the keys of its opening row's entries by
+    /// field (R242): what a moved formula's `PREVIOUS` and `NEXT` read.
+    pub(crate) from_rows: u32,
+    pub(crate) openings: Vec<(FieldId, [KeyId; 2])>,
     pub(crate) data: KeyId,
     /// Whether the source and the target block have names.
     pub(crate) named: (bool, bool),
@@ -84,6 +88,10 @@ impl CellMove {
     fn named(&self, block: BlockId) -> Result<(), EngineError> {
         let named = if block == self.to { self.named.1 } else { self.named.0 };
         if named { Ok(()) } else { Err(EngineError::UnnamedBlock) }
+    }
+
+    fn opening(&self, field: FieldId) -> Option<[KeyId; 2]> {
+        self.openings.iter().find(|(of, _)| *of == field).map(|(_, keys)| *keys)
     }
 
     fn kind(&self, block: BlockId) -> Option<DataKind> {
@@ -243,11 +251,26 @@ impl CellMove {
         let leaves = seat.old_own != seat.new_own;
         let mut moved = reference.clone();
         // `[@Field]` is the formula's own row: out of its Table, that row's
-        // cell, as written (R153).
-        if leaves && let Some(row) = seat.row {
+        // cell, as written (R153). A neighbour is the cell it read (R241).
+        if leaves
+            && let Some(row) = seat.row
+            && let Some(own) = seat.old_own
+        {
             for step in &mut moved.path {
                 if let RefStep::Here(field) = *step {
                     *step = RefStep::Field(field, row);
+                }
+            }
+            if let Some(&RefStep::Neighbour(field, away)) = moved.path.first() {
+                let to = away.from(row);
+                match (u32::try_from(to), self.opening(field)) {
+                    (Ok(row), _) if row < self.from_rows => moved.path = vec![RefStep::Field(field, row)],
+                    (Err(_), Some(keys)) if to == -1 => {
+                        self.named(own)?;
+                        moved.target = Target::Block(own);
+                        moved.path = keys.map(RefStep::Key).to_vec();
+                    }
+                    _ => moved.deleted = true,
                 }
             }
         }
