@@ -238,6 +238,42 @@ pub enum RefStep {
     /// Table isn't known until a cell is checked, so the field is kept by
     /// name (R153).
     HereName(Text),
+    /// `PREVIOUS([@Field], n)` or `NEXT([@Field], n)`: the field's cell that
+    /// many rows from the formula's own (R241).
+    Neighbour(FieldId, Away),
+    /// The same in a rule or a look, the field kept by name (R241).
+    NeighbourName(Text, Away),
+}
+
+/// How far a neighbour stands from the formula's own row, 1 or more (R241).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Away {
+    /// `PREVIOUS`.
+    Up(u32),
+    /// `NEXT`.
+    Down(u32),
+}
+
+impl Away {
+    /// The row this far from `row`: one below 0 is above the first row.
+    pub(crate) fn from(self, row: u32) -> i64 {
+        match self {
+            Away::Up(by) => i64::from(row) - i64::from(by),
+            Away::Down(by) => i64::from(row) + i64::from(by),
+        }
+    }
+
+    /// As a formula writes it: `PREVIOUS([@Start])`, `NEXT([@Start], 12)`.
+    pub(crate) fn text(self, here: &str) -> String {
+        let (word, by) = match self {
+            Away::Up(by) => ("PREVIOUS", by),
+            Away::Down(by) => ("NEXT", by),
+        };
+        match by {
+            1 => format!("{word}({here})"),
+            by => format!("{word}({here}, {by})"),
+        }
+    }
 }
 
 /// `[n]` or `[a:b]`, from 0.

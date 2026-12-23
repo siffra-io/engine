@@ -64,6 +64,7 @@ impl ReferenceView {
         }
         match place {
             Place::Gone(kind) => Err(kind),
+            Place::Vacant { .. } => Err(ErrorKind::Ref),
             Place::Slot(at) => {
                 if doc.reach(&at).is_err() {
                     return Err(ErrorKind::Ref);

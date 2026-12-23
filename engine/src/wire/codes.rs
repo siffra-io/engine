@@ -482,6 +482,7 @@ pub fn read_status(r: &mut crate::wire::bytes::ByteReader<'_>) -> Result<Result<
         EngineErrorKind::OwnerOnly => EngineError::OwnerOnly,
         EngineErrorKind::MissingNamedStyle => EngineError::MissingNamedStyle,
         EngineErrorKind::CalculatedField => EngineError::CalculatedField,
+        EngineErrorKind::InvalidNeighbour => EngineError::InvalidNeighbour,
     };
     Ok(Err(error))
 }

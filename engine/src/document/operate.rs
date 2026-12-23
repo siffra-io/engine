@@ -100,6 +100,7 @@ impl Document {
         };
         if let Some(at) = stored {
             self.type_inside(&at);
+            self.intern_opening_at(&at);
         }
         Ok(made)
     }

@@ -66,6 +66,7 @@ impl Document {
             readers.push((Dependent::Formula(at.clone()), Source::Formula(formula), filings));
         }
         for at in &checks {
+            self.intern_openings_checked(at);
             let filings = self.check_filings(at);
             readers.push((Dependent::Check(at.clone()), Source::Check(filings.clone()), filings));
         }
@@ -369,6 +370,7 @@ impl Document {
     }
 
     pub(crate) fn file_check(&mut self, at: Address) {
+        self.intern_openings_checked(&at);
         let filings = self.check_filings(&at);
         let who = Dependent::Check(at);
         let id = self.calc.graph.file(
@@ -514,6 +516,7 @@ impl Document {
                         filings.push(Filing::Name(crate::case::fold(name)));
                     }
                 }
+                Place::Vacant { at, .. } => filings.extend(at.map(Filing::point)),
                 Place::Gone(_) => {}
             }
         }

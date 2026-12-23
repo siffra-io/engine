@@ -481,6 +481,9 @@ const NOT_COMMANDS: &[&str] = &[
     "RegressionProjection",
     "RegressionCoordinates",
     "RegressionWide",
+    // how far PREVIOUS or NEXT looks, and its first argument read (R241)
+    "Away",
+    "HereField",
     // edits and undo records (step 8)
     "Record",
     "Entry",

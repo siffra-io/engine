@@ -35,6 +35,15 @@ impl Document {
         operation: &mut Operation,
         functions: &Functions,
     ) -> Result<(), EngineError> {
+        // Which of the block's properties the value goes in: a formula in
+        // any but `data` is on no row of its Table (R153).
+        let property = match &*operation {
+            Operation::SetValue { at, .. }
+            | Operation::SetProperty { at, .. }
+            | Operation::InsertItems { list: at, .. }
+            | Operation::InsertRows { table: at, .. } => at.path.first().copied(),
+            _ => None,
+        };
         let Carried {
             root,
             checked,
@@ -51,12 +60,12 @@ impl Document {
         // A named item's own root: no block, nothing at a cell.
         let at = Address {
             root: root.unwrap_or(Root::Name(NameId(0))),
-            path: Vec::new(),
+            path: property.filter(|_| root.is_some()).into_iter().collect(),
         };
         let mut compile = |slot: &mut Slot| {
             if let Input::Text(text) = &slot.input {
                 let formula = if checked {
-                    self.compile_for_check(text, functions)?
+                    self.compile_for_check(text, functions, false)?
                 } else {
                     self.compile(text, &at, functions)?
                 };
@@ -93,9 +102,9 @@ impl Document {
         in_slot(slot, &is_text, &mut |slot: &mut Slot| {
             if let Input::Text(text) = &slot.input {
                 let formula = if checked {
-                    self.compile_for_check(text, functions)?
+                    self.compile_for_check(text, functions, true)?
                 } else {
-                    self.compile(text, &at, functions)?
+                    self.compile_saved(text, &at, functions)?
                 };
                 slot.input = Input::Formula(formula);
             }

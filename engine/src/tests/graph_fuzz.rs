@@ -16,10 +16,11 @@
 
 use std::collections::BTreeSet;
 
-use crate::address::{Address, Step};
+use crate::address::{Address, KeyId, Step};
 use crate::document::{BlockId, DATA, Document};
 use crate::graph::{Dependent, Filing, Lane, Rect};
 use crate::lines::Axis;
+use crate::object::Object;
 use crate::read::Context;
 use crate::slot::Slot;
 use crate::table::{FieldId, Table};
@@ -185,13 +186,67 @@ pub(super) fn compare_results(doc: &Document, seed: u64, step: u64) {
 
 /// One change to the Table at `table`: its field Total's formula set or
 /// removed, rows added or deleted, or a Qty set (R239).
-fn table_operation(random: &mut Random, doc: &Document, table: &Address) -> Operation {
+fn table_operation(
+    random: &mut Random,
+    doc: &Document,
+    table: &Address,
+    (opening, entries): (KeyId, [KeyId; 2]),
+) -> Operation {
     let rows = match doc.peek(table).as_ref().and_then(Slot::value) {
         Some(Value::Table(now)) => now.row_count() as u64,
         _ => 0,
     };
     let table = table.clone();
-    match random.below(8) {
+    match random.below(12) {
+        // R241: running totals, and what the rows below hold.
+        8 | 9 => {
+            let by = random.below(3) + 1;
+            Operation::SetFieldFormula {
+                table,
+                field: FieldId(1),
+                text: Some(match random.below(5) {
+                    0 | 1 => "=PREVIOUS([@Total])+[@Qty]".to_string(),
+                    2 => format!("=PREVIOUS([@Qty], {by})+NEXT([@Qty], {by})"),
+                    3 => format!("=TESTSUM(NEXT([@Qty], {by}), PREVIOUS([@Total]), Sheet!A{by})"),
+                    _ => "=NEXT([@Total])+[@Qty]".to_string(),
+                }),
+            }
+        }
+        // R242: the opening row, one entry at a time or whole.
+        10 | 11 => {
+            let row = Address {
+                root: table.root,
+                path: vec![Step::Key(opening)],
+            };
+            let entry = row.clone().then(Step::Key(entries[random.below(2) as usize]));
+            let there = doc.peek(&row).is_some();
+            match random.below(6) {
+                0 => Operation::RemoveProperty { at: row },
+                1 if there => Operation::RemoveProperty { at: entry },
+                2 | 3 if there => Operation::SetFormula {
+                    at: entry,
+                    text: format!("=Sheet!A{}+1", random.below(ROWS) + 1),
+                },
+                4 if there => Operation::SetProperty {
+                    at: entry,
+                    slot: Slot::new(Value::number(random.below(90) as f64)),
+                },
+                _ => {
+                    let mut entries = Object::new();
+                    for name in ["f0", "f1"] {
+                        if random.chance(70) {
+                            entries
+                                .set(name, Slot::new(Value::number(random.below(90) as f64)))
+                                .unwrap();
+                        }
+                    }
+                    Operation::SetProperty {
+                        at: row,
+                        slot: Slot::new(entries.into()),
+                    }
+                }
+            }
+        }
         0..=2 => {
             let (row, column) = (random.below(ROWS) + 1, letter(random.below(COLUMNS)));
             Operation::SetFieldFormula {
@@ -216,9 +271,14 @@ fn table_operation(random: &mut Random, doc: &Document, table: &Address) -> Oper
             at: random.below(rows + 1) as usize,
             rows: vec![vec![Slot::new(Value::number(random.below(9) as f64)), Slot::empty()]],
         },
+        6 if random.chance(50) => Operation::SortRows {
+            table,
+            field: FieldId(0),
+            descending: random.chance(50),
+        },
         6 => Operation::DeleteRows {
             table,
-            at: 0,
+            at: random.below(rows + 1) as usize,
             count: random.below(rows + 1).max(1) as usize,
         },
         _ => Operation::SetValue {
@@ -248,6 +308,8 @@ fn run(seed: u64, steps: u64) -> u64 {
         .set_property(orders, DATA, Slot::new(Table::new(&["Qty", "Total"]).unwrap().into()))
         .unwrap();
     let table = Address::block(orders).then(Step::Key(world.data));
+    let keys = &mut s.doc.keys;
+    let keys = (keys.intern("_opening"), [keys.intern("f0"), keys.intern("f1")]);
     let mut calculated = 0;
     s.recalc();
     let mut records = Vec::new();
@@ -259,7 +321,7 @@ fn run(seed: u64, steps: u64) -> u64 {
         let mut operations = Vec::new();
         let mut lines = false;
         if kind >= 100 {
-            operations.push(table_operation(&mut random, &s.doc, &table));
+            operations.push(table_operation(&mut random, &s.doc, &table, keys));
         } else if kind < 25 {
             operations.push(Operation::SetValue {
                 at: world.cell(block, row, column),
@@ -326,7 +388,7 @@ fn run(seed: u64, steps: u64) -> u64 {
                 s.doc.calc.marks.cycles.iter().filter(|c| !c.is_empty()).count()
             );
         }
-        if lines || step % 10 == 9 {
+        if lines || kind >= 100 || step % 10 == 9 {
             compare_results(&s.doc, seed, step);
         }
     }

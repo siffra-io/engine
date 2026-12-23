@@ -41,7 +41,8 @@ pub(crate) fn filing(place: &Place) -> Vec<Filing> {
                 vec![Filing::range(at.clone(), Lane::Field, *area)]
             }
         },
-        Place::Gone(_) => vec![],
+        Place::Vacant { at: Some(at), .. } => vec![Filing::point(at.clone())],
+        Place::Gone(_) | Place::Vacant { at: None, .. } => vec![],
     }
 }
 

@@ -85,6 +85,9 @@ pub enum EngineError {
     /// R239: a write to a calculated cell, whose content is its field's
     /// formula.
     CalculatedField,
+    /// R241: `PREVIOUS` or `NEXT` given anything but one `[@Field]` and a
+    /// whole number of 1 or more.
+    InvalidNeighbour,
 }
 
 impl EngineError {
@@ -125,6 +128,7 @@ impl EngineError {
             EngineError::OwnerOnly => EngineErrorKind::OwnerOnly,
             EngineError::MissingNamedStyle => EngineErrorKind::MissingNamedStyle,
             EngineError::CalculatedField => EngineErrorKind::CalculatedField,
+            EngineError::InvalidNeighbour => EngineErrorKind::InvalidNeighbour,
         }
     }
 }

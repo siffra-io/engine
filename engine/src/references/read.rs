@@ -6,13 +6,15 @@
 use crate::address::{Address, Root, Step};
 use crate::document::{BlockId, DATA, Document, RETURN};
 use crate::error::EngineError;
-use crate::formula::{Bracket, Extent, FormulaRef, RangePart, RefStep, Target};
+use crate::formula::{Away, Bracket, Extent, FormulaRef, RangePart, RefStep, Target};
 use crate::graph::Rect;
 use crate::kinds::ErrorKind;
 use crate::limits::{GRID_COLUMNS, GRID_ROWS};
 use crate::names::Named;
 use crate::object::Object;
+use crate::reach::Reached;
 use crate::slot::Slot;
+use crate::table::FieldId;
 use crate::value::{Literal, Value};
 
 /// What a walk stands on.
@@ -38,6 +40,10 @@ pub(crate) enum Place {
     Spilled(Address),
     /// Points at nothing: the error it reads as (R57, R50, R55).
     Gone(ErrorKind),
+    /// `PREVIOUS` or `NEXT` with no cell there (R241): it reads as Empty, or
+    /// `#REF!` when its field is gone. `at` is where a cell would stand, so
+    /// what comes there is heard.
+    Vacant { at: Option<Address>, gone: bool },
 }
 
 /// Where a formula is evaluated: its slot, where its relative parts are
@@ -247,11 +253,50 @@ impl Document {
                         _ => return Place::Gone(ErrorKind::Ref),
                     }
                 }
+                RefStep::Neighbour(field, away) => return self.neighbour(address, field, away, ctx.at),
+                RefStep::NeighbourName(ref name, away) => {
+                    let field = match self.walk(&address) {
+                        Ok(Here::Value(Value::Table(table))) => table.field_id(name),
+                        _ => None,
+                    };
+                    return match field {
+                        Some(field) => self.neighbour(address, field, away, ctx.at),
+                        None => Place::Gone(ErrorKind::Ref),
+                    };
+                }
             });
         }
         match &reference.range {
             None => Place::Slot(address),
             Some(part) => located(address, part.clone(), ctx.origin),
+        }
+    }
+
+    /// R241: the cell `away` from the row of `at`, in the field `field` of
+    /// the Table at `table`. The place above the first row is the field's
+    /// opening entry (R242). A field no longer there reads `#REF!`, as
+    /// `[@Field]` does. The address of each answer depends on the formula's
+    /// own place alone, so a reader leaves the graph from where it was filed.
+    fn neighbour(&self, table: Address, field: FieldId, away: Away, at: &Address) -> Place {
+        let Some(row) = same_row(&table, at) else {
+            return Place::Gone(ErrorKind::Ref);
+        };
+        let to = away.from(row);
+        let cell = match u32::try_from(to) {
+            Ok(row) => Some(table.clone().then(Step::Field(field, row))),
+            Err(_) if to == -1 => self.opening(&table, field),
+            Err(_) => None,
+        };
+        let held = match self.reach(&table) {
+            Ok(Reached::Slot(slot)) => match slot.value() {
+                Some(Value::Table(held)) => held.fields().iter().any(|held| held.id == field),
+                _ => false,
+            },
+            _ => false,
+        };
+        match cell {
+            Some(cell) if held && self.reach(&cell).is_ok() => Place::Slot(cell),
+            at => Place::Vacant { at, gone: !held },
         }
     }
 

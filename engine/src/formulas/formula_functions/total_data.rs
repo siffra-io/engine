@@ -57,6 +57,10 @@ impl TotalData {
             call.eval.track_metadata(&Place::Slot(at.clone()));
             return Ok(None);
         }
+        // R241: no cell there reads as an empty one does.
+        if let Place::Vacant { gone: false, .. } = place {
+            return Ok(None);
+        }
         // A single stored container is data, not a nested item. Expand its
         // source slots without resolving formulas inside it first.
         if let Place::Slot(at) = &place {

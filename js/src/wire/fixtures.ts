@@ -1008,4 +1008,55 @@ export const FIXTURES: readonly { readonly name: string; readonly request: Reque
       ],
     },
   },
+  {
+    // R241, R242: Balance adds up Amount from the row above, and starts from
+    // the opening row.
+    name: '64-apply-running-balance',
+    request: {
+      kind: 'apply',
+      operations: [
+        { op: 'add_block' },
+        { op: 'rename_block', block: made, name: 'Ledger' },
+        { op: 'set_property', at: data(made), slot: { value: priced([]) } },
+        {
+          op: 'set_property',
+          at: { root: { block: made }, path: [{ key: '_opening' }] },
+          slot: { value: { kind: 'object', entries: [['f2', { kind: 'number', value: 100 }]] } },
+        },
+        { op: 'set_field_formula', table: data(made), field: 2, text: '=previous( [@total] )+[@Qty]' },
+        {
+          op: 'insert_rows',
+          table: data(made),
+          at: 1,
+          rows: [
+            [{ value: EMPTY }, { value: { kind: 'number', value: 3 } }, { value: EMPTY }],
+            [{ value: EMPTY }, { value: { kind: 'number', value: 4 } }, { value: EMPTY }],
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // R241, R242: the balances, each from the one above it.
+    name: '65-ask-running-balance',
+    request: {
+      kind: 'ask',
+      questions: [
+        { q: 'evaluate', text: '=Ledger[Total][1]', at: cell(block, 1, 2) },
+        { q: 'evaluate', text: '=Ledger[Total][2]', at: cell(block, 1, 2) },
+      ],
+    },
+  },
+  {
+    // R241: PREVIOUS and NEXT take one same-row field and a whole number.
+    name: '66-apply-invalid-neighbour',
+    request: {
+      kind: 'apply',
+      operations: [
+        { op: 'add_block' },
+        { op: 'set_property', at: data(made), slot: { value: priced([]) } },
+        { op: 'set_field_formula', table: data(made), field: 2, text: '=NEXT([@Qty], 0)' },
+      ],
+    },
+  },
 ];

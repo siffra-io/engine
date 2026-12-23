@@ -1,6 +1,6 @@
 //! R102: a sealed record's formulas: references, ranges and compiled trees.
 
-use crate::formula::{Bracket, Coord, Extent, FormulaRef, Node, Prefix, RangePart, RefStep, Target};
+use crate::formula::{Away, Bracket, Coord, Extent, FormulaRef, Node, Prefix, RangePart, RefStep, Target};
 use crate::wire::seal::{INFIXES, Sealer};
 
 impl Sealer {
@@ -26,6 +26,16 @@ impl Sealer {
                 self.coord(b);
             }
         }
+    }
+
+    /// How far a neighbour is (R241): 0 up or 1 down, then the rows.
+    fn away(&mut self, away: Away) {
+        let (down, by) = match away {
+            Away::Up(by) => (false, by),
+            Away::Down(by) => (true, by),
+        };
+        self.bool(down);
+        self.u32(by);
     }
 
     fn bracket(&mut self, bracket: Bracket) {
@@ -160,6 +170,16 @@ impl Sealer {
                 RefStep::HereName(name) => {
                     self.u8(8);
                     self.text(name);
+                }
+                RefStep::Neighbour(field, away) => {
+                    self.u8(9);
+                    self.u32(field.0);
+                    self.away(*away);
+                }
+                RefStep::NeighbourName(name, away) => {
+                    self.u8(10);
+                    self.text(name);
+                    self.away(*away);
                 }
                 RefStep::FieldName(name) => {
                     self.u8(6);

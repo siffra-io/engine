@@ -68,7 +68,15 @@ const TABLE_FORMULAS: &[&str] = &[
 const ROW_FORMULAS: [&[&str]; 3] = [
     &["=Gamma.orders[@Qty]*2", "=Gamma.orders[@Name]&\"!\""],
     &["=Gamma.box.lines[@Qty]*2", "=Gamma.box.lines[@Qty]+Beta!A1"],
-    &["=[@Qty]*2", "=[@Qty]+Beta!A1", "=TESTSUM(Stock[Qty])"],
+    &[
+        "=[@Qty]*2",
+        "=[@Qty]+Beta!A1",
+        "=TESTSUM(Stock[Qty])",
+        // R241: its neighbours, and the opening row above the first (R242).
+        "=PREVIOUS([@Total])+[@Qty]",
+        "=PREVIOUS([@Qty], 2)+NEXT([@Qty])",
+        "=NEXT([@Total])+PREVIOUS([@Qty])",
+    ],
 ];
 
 /// Formulas for a calculated field (R239) that read other blocks: cells that
@@ -369,6 +377,34 @@ impl World {
                     text: random.pick(TABLE_FORMULAS).to_string(),
                 };
             }
+        }
+        // R242: the opening row of `Stock`, whole or one entry of it.
+        if kind == 2
+            && random.chance(2)
+            && let (Some(stock), Some(opening)) = (self.tables.last(), doc.keys().id("_opening"))
+        {
+            let row = Address {
+                root: stock.root,
+                path: vec![Step::Key(opening)],
+            };
+            let entry = ["f0", "f1", "f2"][random.below(3) as usize];
+            return match doc.keys().id(entry) {
+                Some(key) if random.chance(2) => Operation::SetProperty {
+                    at: row.then(Step::Key(key)),
+                    slot: Slot::new(Value::number(random.below(90) as f64)),
+                },
+                _ if random.chance(6) => Operation::RemoveProperty { at: row },
+                _ => {
+                    let mut entries = Object::new();
+                    entries
+                        .set(entry, Slot::new(Value::number(random.below(90) as f64)))
+                        .unwrap();
+                    Operation::SetProperty {
+                        at: row,
+                        slot: Slot::new(entries.into()),
+                    }
+                }
+            };
         }
         let blocks = World::blocks(doc);
         let block = if blocks.is_empty() || random.chance(15) {

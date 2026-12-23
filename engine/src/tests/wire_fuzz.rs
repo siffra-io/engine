@@ -243,6 +243,11 @@ fn run_one(seed: u64, transactions: u64, tally: &mut Tally) {
     let (mut doc, world) = start(&mut random);
     // A property key for formulas inside values.
     let extra = doc.keys.intern("extra");
+    // The opening row's keys (R242), so the twin knows them by the same ids:
+    // the questions below, which only the engine is asked, can name them first.
+    for name in ["_opening", "f0", "f1", "f2"] {
+        doc.keys.intern(name);
+    }
     let mut twin = doc.clone();
     let mut engine = Engine::over(doc, functions.clone(), clock);
     let mut prints = vec![fingerprint(engine.document_mut())];

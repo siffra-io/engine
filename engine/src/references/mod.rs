@@ -6,6 +6,7 @@ pub(crate) mod address;
 pub(crate) mod lookup;
 pub(crate) mod lookup_index;
 pub(crate) mod move_refs;
+pub(crate) mod opening;
 pub(crate) mod pointers;
 pub(crate) mod positions;
 pub(crate) mod reach;
@@ -21,7 +22,7 @@ use crate::address::{Address, Step, column_position};
 use crate::case::fold;
 use crate::document::{BlockId, DATA};
 use crate::error::{EngineError, Question};
-use crate::formula::{Bracket, CellRef, Coord, Extent, FormulaRef, Node, RangePart, RefStep, Target};
+use crate::formula::{Away, Bracket, CellRef, Coord, Extent, FormulaRef, Node, RangePart, RefStep, Target};
 use crate::limits::{GRID_COLUMNS, GRID_ROWS};
 use crate::names::{Owner, check_block_name, is_letter, is_plain};
 use crate::parse::{Compiler, INVALID};
@@ -444,18 +445,68 @@ impl Compiler<'_> {
     /// `missing_field`. A rule's or a look's formula doesn't know its Table
     /// yet, so it keeps the field by name.
     pub(crate) fn here(&mut self) -> Result<Node, EngineError> {
-        let name = self.here_name()?;
-        let step = if self.any_block {
-            RefStep::HereName(Text::from(name.as_str()))
-        } else {
-            self.own()?;
-            match self.seen(&Target::Own, &[], Some(&name))? {
-                Seen::Table(Some(field)) => RefStep::Here(field),
-                Seen::Table(None) => return Err(EngineError::MissingField),
-                _ => return Err(EngineError::OutsideTable),
-            }
+        let step = match self.here_field()? {
+            HereField::Id(field) => RefStep::Here(field),
+            HereField::Name(name) => RefStep::HereName(name),
         };
         self.steps(Target::Own, vec![step])
+    }
+
+    /// The field a `[@Name]` names.
+    fn here_field(&mut self) -> Result<HereField, EngineError> {
+        let name = self.here_name()?;
+        if self.any_block {
+            return Ok(HereField::Name(Text::from(name.as_str())));
+        }
+        self.own()?;
+        if self.outside_table {
+            return Err(EngineError::OutsideTable);
+        }
+        match self.seen(&Target::Own, &[], Some(&name))? {
+            Seen::Table(Some(field)) => Ok(HereField::Id(field)),
+            Seen::Table(None) => Err(EngineError::MissingField),
+            _ => Err(EngineError::OutsideTable),
+        }
+    }
+
+    /// R241: the inside of `PREVIOUS(` and `NEXT(`, up to the closing
+    /// bracket: one `[@Field]`, then how many rows, a whole number written
+    /// there. It is a reference to one cell, not a call.
+    pub(crate) fn neighbour(&mut self, up: bool) -> Result<Node, EngineError> {
+        let wrong = EngineError::InvalidNeighbour;
+        self.space();
+        if !self.rest().starts_with("[@") {
+            return Err(if self.rest().is_empty() { INVALID } else { wrong });
+        }
+        let field = self.here_field()?;
+        self.space();
+        let mut by = 1;
+        if self.eat(',') {
+            self.space();
+            let digits = self.run(|c| c.is_ascii_digit());
+            if digits.is_empty() || digits.bytes().all(|digit| digit == b'0') {
+                return Err(wrong);
+            }
+            by = digits.parse().map_err(|_| EngineError::OutOfRange)?;
+            self.space();
+        }
+        if !self.eat(')') {
+            return Err(if self.rest().is_empty() { INVALID } else { wrong });
+        }
+        let away = if up { Away::Up(by) } else { Away::Down(by) };
+        let step = match field {
+            HereField::Id(field) => {
+                self.doc.intern_opening(field);
+                RefStep::Neighbour(field, away)
+            }
+            HereField::Name(name) => RefStep::NeighbourName(name, away),
+        };
+        Ok(Node::Reference(FormulaRef {
+            target: Target::Own,
+            path: vec![step],
+            range: None,
+            deleted: false,
+        }))
     }
 
     /// `[@Name]` or Excel's `[@[Name]]`: the name, as typed (R143).
@@ -751,7 +802,12 @@ impl Compiler<'_> {
                         _ => return Ok(Seen::Missing(EngineError::OutOfRange)),
                     }
                 }
-                RefStep::Position(_) | RefStep::FieldName(_) | RefStep::Here(_) | RefStep::HereName(_) => {
+                RefStep::Position(_)
+                | RefStep::FieldName(_)
+                | RefStep::Here(_)
+                | RefStep::HereName(_)
+                | RefStep::Neighbour(..)
+                | RefStep::NeighbourName(..) => {
                     return Ok(Seen::Unknown);
                 }
             });
@@ -774,6 +830,13 @@ impl Compiler<'_> {
             Err(error) => Seen::Missing(error),
         })
     }
+}
+
+/// The field of a `[@Field]`: its id, or its name in a rule or a look, whose
+/// Table isn't known yet (R153).
+enum HereField {
+    Id(FieldId),
+    Name(Text),
 }
 
 /// The inside of one `[...]`.
