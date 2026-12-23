@@ -484,6 +484,11 @@ const NOT_COMMANDS: &[&str] = &[
     // edits and undo records (step 8)
     "Record",
     "Entry",
+    "RowsEntry",
+    "RowsChange",
+    // the digest of a Table's rows in their order (R240)
+    "Mix",
+    "Digest",
     "Changed",
     "Made",
     "Applied",

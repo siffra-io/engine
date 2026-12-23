@@ -106,6 +106,14 @@ harness = false
 test = false
 required-features = ["bench"]
 
+# R240: changes to a Table's rows, and the size of their change records.
+# Manual and local only (`cargo bench --features bench --bench table_rows`).
+[[bench]]
+name = "table_rows"
+harness = false
+test = false
+required-features = ["bench"]
+
 # Every `unsafe` block says why it is sound, and every `unsafe fn` says what
 # its caller must hold.
 [lints.clippy]

@@ -1729,6 +1729,18 @@ described in [docs/](../docs).
   `invalid_shape`. A comment id the document doesn't have answers
   `missing_comment`. The change record holds the comment before and after
   (R101), so it is one undo step.
+- **R240.** Undo records for a Table's rows. Adds to R101. `insert_rows`
+  and `delete_rows` go in the change record as the rows added or removed, each
+  with its position, cells, style and height. `sort_rows` and `reorder_rows` go
+  in as the change of order. `set_filters` goes in as the Table's filters before
+  and after, which replaces R155's "the filters go in the change record with the
+  Table, as R140's Table operations do". None of them records the rest of the
+  Table. A record fits (R104) when the Table is there, has the fields and the
+  number of rows the record starts from, and holds the rows or filters the
+  record would take away; a change of order also checks that the rows stand in
+  the order it starts from. Otherwise the answer is `record_mismatch` and
+  nothing changes. R140's field operations, and pastes and fills into a Table
+  (R149, R204), still record the Table's value before and after.
 
 ## Commands
 

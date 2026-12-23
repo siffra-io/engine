@@ -1,8 +1,11 @@
 //! R102: a sealed record's slots, Objects and values.
 
+use crate::filters::RowFilter;
 use crate::kinds::ErrorKind;
 use crate::object::Object;
 use crate::slot::{Input, Slot};
+use crate::table::TableRow;
+use crate::table_rows::{RowsChange, RowsEntry};
 use crate::value::{Literal, Value};
 use crate::wire::seal::Sealer;
 
@@ -127,12 +130,7 @@ impl Sealer {
                 self.lines(styles.iter().map(|(field, id)| (field.0, id.0)));
                 self.lines(widths.iter().map(|(field, units)| (field.0, *units)));
                 self.lines(table.field_validations().map(|(field, id)| (field.0, id.0)));
-                self.count(table.filters().len());
-                for filter in table.filters() {
-                    self.u32(filter.field.0);
-                    self.u8(filter.op.byte());
-                    self.value(&filter.value);
-                }
+                self.filters(table.filters());
             }
             Value::Grid(grid) => {
                 self.u8(13);
@@ -149,6 +147,59 @@ impl Sealer {
                 self.lines(grid.row_validations().map(|(line, id)| (line, id.0)));
                 self.lines(grid.column_validations().map(|(line, id)| (line, id.0)));
             }
+        }
+    }
+
+    fn filters(&mut self, filters: &[RowFilter]) {
+        self.count(filters.len());
+        for filter in filters {
+            self.u32(filter.field.0);
+            self.u8(filter.op.byte());
+            self.value(&filter.value);
+        }
+    }
+
+    /// A change to a Table's rows (R240). Each row has a cell for each field.
+    pub(super) fn rows_entry(&mut self, entry: &RowsEntry) {
+        self.address(&entry.at);
+        self.count(entry.fields.len());
+        for field in &entry.fields {
+            self.u32(field.0);
+        }
+        self.count(entry.count);
+        match &entry.change {
+            RowsChange::Inserted { at, rows } => {
+                self.u8(0);
+                self.rows(*at, rows);
+            }
+            RowsChange::Deleted { at, rows } => {
+                self.u8(1);
+                self.rows(*at, rows);
+            }
+            RowsChange::Ordered { order, before, after } => {
+                self.u8(2);
+                self.u64(*before);
+                self.u64(*after);
+                self.count(order.len());
+                for at in order {
+                    self.u32(*at);
+                }
+            }
+            RowsChange::Filtered { before, after } => {
+                self.u8(3);
+                self.filters(before);
+                self.filters(after);
+            }
+        }
+    }
+
+    fn rows(&mut self, at: usize, rows: &[TableRow]) {
+        self.count(at);
+        self.count(rows.len());
+        for row in rows {
+            row.cells.iter().for_each(|cell| self.slot(cell));
+            self.option_u32(row.style.map(|id| id.0));
+            self.option_u32(row.height);
         }
     }
 

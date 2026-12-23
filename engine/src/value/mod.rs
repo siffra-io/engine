@@ -3,6 +3,7 @@
 pub(crate) mod array;
 pub(crate) mod case;
 pub(crate) mod depth_count;
+pub(crate) mod digest;
 pub(crate) mod fast_hash;
 pub(crate) mod list;
 pub(crate) mod object;

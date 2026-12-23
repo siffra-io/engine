@@ -132,6 +132,7 @@ mod strict_types;
 mod styles;
 mod table_fields;
 mod table_filters;
+mod table_rows;
 mod tables;
 mod timing;
 mod undo_fit;

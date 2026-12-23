@@ -4,7 +4,8 @@
 //! While a transaction runs, every stored change is written down in order, as
 //! an entry with its before and after: slot records, blocks, named items,
 //! sheets, comments, looks and validation objects added, names held
-//! unresolved, and line shifts with what a delete took out (R101). Changes
+//! unresolved, line shifts with what a delete took out (R101), and changes to
+//! a Table's rows (R240). Changes
 //! that follow from another one are entries too: references bound when a name
 //! is taken (R55) and references shifted by lines (R42). Results are never in
 //! a record (R33): they are recalculated.
@@ -29,6 +30,7 @@ use crate::same::{same_comment, same_named, same_option, same_slot};
 use crate::shared::Text;
 use crate::slot::{Slot, StyleId, ValidationId};
 use crate::styles::{Look, NamedStyleId};
+use crate::table_rows::RowsEntry;
 
 /// A sealed change record (R102): the before and after of everything one
 /// transaction changed (R101). The app stores it and hands it back to `undo`
@@ -131,6 +133,9 @@ pub(crate) enum Entry {
         before: Option<u32>,
         after: Option<u32>,
     },
+    /// Rows of a Table added or removed, put in another order or filtered
+    /// (R240), without the rest of the Table.
+    Rows(RowsEntry),
 }
 
 /// What a transaction, an undo or a redo changed (R107): what the page reads
@@ -162,13 +167,13 @@ pub struct Changed {
 
 /// Writing the journal while a transaction runs.
 impl Document {
-    fn journal_len(&self) -> Option<usize> {
+    pub(crate) fn journal_len(&self) -> Option<usize> {
         self.journal.as_ref().map(Vec::len)
     }
 
     /// Writes an entry at `index`, before the follow-on changes the step made
     /// after it began.
-    fn journal_insert(&mut self, index: usize, entry: Entry) {
+    pub(crate) fn journal_insert(&mut self, index: usize, entry: Entry) {
         if let Some(journal) = &mut self.journal {
             journal.insert(index.min(journal.len()), entry);
         }

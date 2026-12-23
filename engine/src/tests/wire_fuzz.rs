@@ -407,13 +407,22 @@ fn bytes_that_dont_read_answer_an_error_and_never_panic() {
         .ok()
         .and_then(|n| n.parse().ok())
         .unwrap_or(4_000u64);
-    let functions = functions();
     let mut random = Random(0x5EED_CAFE);
     let (doc, world) = start(&mut random);
-    let mut engine = Engine::over(doc, functions, clock);
+    let mut engine = Engine::over(doc.clone(), functions(), clock);
     let mut seeds: Vec<Vec<u8>> = Vec::new();
     for kind in 0..KINDS {
-        let operation = world.operation(&mut random, engine.document(), kind);
+        let mut operation = world.operation(&mut random, engine.document(), kind);
+        // Changed bytes can ask for far more than anyone would. A copy of
+        // 2,000 rows by 4,000 fields makes eight million cells in a Table,
+        // which stores every one, so copies go into a Grid, which stores
+        // only the filled ones. A fill of 268 million rows is written out
+        // before it is refused, so fills go to a block that isn't a Grid.
+        match &mut operation {
+            Operation::CopyCells { to, .. } | Operation::MoveCells { to, .. } => *to = BlockId(0),
+            Operation::Fill { block, .. } => *block = BlockId(2),
+            _ => {}
+        }
         let request = Request::Apply(Transaction::new(vec![operation]));
         if let Ok(bytes) = write_request(&request, 7, engine.document().keys()) {
             seeds.push(bytes);
@@ -426,6 +435,11 @@ fn bytes_that_dont_read_answer_an_error_and_never_panic() {
     seeds.push(write_request(&Request::SetBudget(Some(5.0)), 10, &keys).unwrap());
     let mut answered = 0;
     for n in 0..messages {
+        // A changed copy can still make a block thousands of lines longer: a
+        // new document now and then keeps them from adding up.
+        if n % 500 == 0 {
+            engine = Engine::over(doc.clone(), functions(), clock);
+        }
         let mut bytes = seeds[(n as usize) % seeds.len()].clone();
         match random.below(4) {
             // Flip some bytes.

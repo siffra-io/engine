@@ -15,6 +15,7 @@ use crate::object::same_key;
 use crate::record::{Changed, Entry, Record};
 use crate::same::{same_block, same_comment, same_named, same_object, same_option, same_sheet, same_slot};
 use crate::slot::Slot;
+use crate::table_rows::RowsEntry;
 use crate::value::{Literal, Value};
 
 /// The one side an entry starts from and the one it ends on.
@@ -113,7 +114,7 @@ impl Document {
         let (mut blocks, mut names) = (BTreeMap::new(), BTreeMap::new());
         for entry in &record.entries {
             let root = match entry {
-                Entry::Slot { at, .. } => Some(at.root),
+                Entry::Slot { at, .. } | Entry::Rows(RowsEntry { at, .. }) => Some(at.root),
                 Entry::Block { id, .. } => Some(Root::Block(*id)),
                 Entry::Named { id, .. } => Some(Root::Name(*id)),
                 Entry::Lines { block, .. } | Entry::LineLook { block, .. } | Entry::LineValidation { block, .. } => {
@@ -387,6 +388,7 @@ impl Document {
                 let sides = if forward { (*before, *after) } else { (*after, *before) };
                 self.play_line_validation(*block, *axis, *line, sides, check)
             }
+            Entry::Rows(entry) => self.play_rows(entry, forward, check),
         }
     }
 

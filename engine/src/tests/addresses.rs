@@ -337,7 +337,7 @@ fn r43_table_addresses_use_field_ids_and_current_rows() {
     // Rows are by current position: removing the first row moves what [3]
     // points at.
     let row_two = f.doc.address("Orders['Unit price'][2]").unwrap();
-    table.remove_row(0).unwrap();
+    table.take_rows(0, 1).unwrap();
     f.doc.set_property(f.orders, DATA, Slot::new(table.into())).unwrap();
     assert_eq!(number_at(f.doc.reach(&row_two).unwrap()), 4.0);
     assert_eq!(f.doc.reach(&price).map(|_| ()), Err(EngineError::OutOfRange));

@@ -54,6 +54,23 @@ const FORMULAS: &[&str] = &[
     "=1+",
 ];
 
+/// Formulas that read the Tables' rows (R240), for the richer document.
+const TABLE_FORMULAS: &[&str] = &[
+    "=TESTSUM(Gamma.orders[Qty])",
+    "=TESTSUM(Gamma.orders[Total])+1",
+    "=Gamma.orders[Total][2]",
+    "=TESTSUM(Gamma.box.lines[Qty])",
+    "=TESTSUM(Stock[Total])",
+];
+
+/// Same-row formulas (R153) for a cell of `orders`, of the Table inside an
+/// Object, and of a block that is a Table, where `[@Qty]` needs no name.
+const ROW_FORMULAS: [&[&str]; 3] = [
+    &["=Gamma.orders[@Qty]*2", "=Gamma.orders[@Name]&\"!\""],
+    &["=Gamma.box.lines[@Qty]*2", "=Gamma.box.lines[@Qty]+Beta!A1"],
+    &["=[@Qty]*2", "=[@Qty]+Beta!A1", "=TESTSUM(Stock[Qty])"],
+];
+
 const NAMES: &[&str] = &["Delta", "Rates", "Later1", "Alpha", "Epsilon", "bad name!", "Beta"];
 
 /// Names for copies (R138): new ones, and some taken or refused.
@@ -88,6 +105,12 @@ pub(super) struct World {
     orders: KeyId,
     matrix: KeyId,
     gamma: BlockId,
+    /// The Tables of the richer document (R240), in `ROW_FORMULAS`' order:
+    /// `orders`, one inside an Object (`Gamma.box.lines`) and the block
+    /// `Stock`. Their rows have styles, heights, nested Lists and same-row
+    /// formulas. Empty for the seeds pinned before them, which replay the
+    /// transactions they were found with.
+    tables: Vec<Address>,
 }
 
 impl World {
@@ -138,7 +161,149 @@ impl World {
         Address::block(self.gamma).then(Step::Key(self.orders))
     }
 
+    /// Two to six operations on a Table's rows and cells in one transaction
+    /// (R240).
+    pub(super) fn row_operations(&self, random: &mut Random, doc: &Document) -> Vec<Operation> {
+        (0..random.below(5) + 2)
+            .map(|_| {
+                let kind = [22, 22, 23, 24, 25, 46, 47][random.below(7) as usize];
+                self.row_operation(random, doc, kind)
+            })
+            .collect()
+    }
+
+    /// One of the kinds that change a Table's rows (R240), aimed at the rows
+    /// and fields it has now: some positions past the end, some rows of the
+    /// wrong length and some orders that miss a row.
+    fn row_operation(&self, random: &mut Random, doc: &Document, kind: u64) -> Operation {
+        let which = random.below(self.tables.len() as u64) as usize;
+        let table = self.tables[which].clone();
+        let formulas = ROW_FORMULAS[which];
+        let slot = doc.peek(&table);
+        let (rows, fields) = match slot.as_ref().and_then(Slot::value) {
+            Some(Value::Table(now)) => (
+                now.row_count(),
+                now.fields().iter().map(|field| field.id).collect::<Vec<_>>(),
+            ),
+            _ => (3, vec![FieldId(0), FieldId(1)]),
+        };
+        let field = |random: &mut Random| {
+            if fields.is_empty() || random.chance(15) {
+                FieldId(random.below(6) as u32)
+            } else {
+                *random.pick(&fields)
+            }
+        };
+        match kind {
+            22 => Operation::InsertRows {
+                at: match random.below(4) {
+                    0 => 0,
+                    1 => rows,
+                    _ => random.below(rows as u64 + 1) as usize,
+                },
+                rows: (0..random.below(3) + 1)
+                    .map(|_| {
+                        let cells = if random.chance(20) { 1 } else { fields.len() };
+                        (0..cells).map(|_| table_cell(random, formulas)).collect()
+                    })
+                    .collect(),
+                table,
+            },
+            23 => {
+                let at = random.below(rows as u64 + 1) as usize;
+                Operation::DeleteRows {
+                    table,
+                    at: if random.chance(8) { 0 } else { at },
+                    count: if random.chance(8) {
+                        rows
+                    } else {
+                        random.below(3) as usize
+                    },
+                }
+            }
+            24 => Operation::SortRows {
+                table,
+                field: field(random),
+                descending: random.chance(2),
+            },
+            25 if random.chance(2) => {
+                let mut order: Vec<usize> = (0..rows).collect();
+                for at in (1..rows).rev() {
+                    order.swap(at, random.below(at as u64 + 1) as usize);
+                }
+                if random.chance(20) {
+                    order.pop();
+                }
+                Operation::ReorderRows { table, order }
+            }
+            25 => Operation::SetFilters {
+                table,
+                filters: (0..random.below(3)).map(|_| filter(random, &field)).collect(),
+            },
+            47 => {
+                let (axis, line) = (Axis::Rows, random.below(rows as u64 + 1) as u32);
+                if random.chance(2) {
+                    let style = [None, Some(StyleId(1)), Some(StyleId(2))][random.below(3) as usize];
+                    Operation::SetLineStyle {
+                        at: table,
+                        axis,
+                        line,
+                        style,
+                    }
+                } else {
+                    let size = [None, Some(6), Some(9)][random.below(3) as usize];
+                    Operation::SetLineSize {
+                        at: table,
+                        axis,
+                        line,
+                        size,
+                    }
+                }
+            }
+            _ => {
+                let at = table.then(Step::Field(field(random), random.below(rows as u64 + 1) as u32));
+                match random.below(6) {
+                    0 => Operation::SetFormula {
+                        at,
+                        text: random.pick(formulas).to_string(),
+                    },
+                    1 => Operation::SetStyle {
+                        at,
+                        style: [None, Some(StyleId(1)), Some(StyleId(2))][random.below(3) as usize],
+                    },
+                    2 => Operation::SetValidation {
+                        at,
+                        validation: [None, Some(ValidationId(1))][random.below(2) as usize],
+                    },
+                    3 => Operation::AddComment {
+                        anchor: at,
+                        message: message("row"),
+                    },
+                    4 => Operation::SetValue {
+                        at,
+                        value: nested(random),
+                    },
+                    _ => Operation::SetValue {
+                        at,
+                        value: Value::number(random.below(9) as f64),
+                    },
+                }
+            }
+        }
+    }
+
     pub(super) fn operation(&self, random: &mut Random, doc: &Document, kind: u64) -> Operation {
+        if !self.tables.is_empty() {
+            if matches!(kind, 22..=25 | 46 | 47) {
+                return self.row_operation(random, doc, kind);
+            }
+            if kind == 1 && random.chance(5) {
+                return Operation::SetFormula {
+                    at: self.cell(random, doc),
+                    text: random.pick(TABLE_FORMULAS).to_string(),
+                };
+            }
+        }
         let blocks = World::blocks(doc);
         let block = if blocks.is_empty() || random.chance(15) {
             BlockId(random.below(10))
@@ -310,25 +475,10 @@ impl World {
             // R155: half of them filters, some on fields not there or
             // with values that don't fit.
             25 if random.chance(2) => {
-                use crate::filters::{FilterOp, RowFilter};
+                let field = |random: &mut Random| FieldId(random.below(3) as u32);
                 Operation::SetFilters {
                     table: self.table(),
-                    filters: (0..random.below(3))
-                        .map(|_| {
-                            let op = FilterOp::ALL[random.below(7) as usize];
-                            let value = match op {
-                                FilterOp::Filled | FilterOp::Empty if random.chance(4) => Value::number(1.0),
-                                FilterOp::Filled | FilterOp::Empty => Value::Empty,
-                                FilterOp::Contains => Value::text("n"),
-                                _ => Value::number(random.below(9) as f64),
-                            };
-                            RowFilter {
-                                field: FieldId(random.below(3) as u32),
-                                op,
-                                value,
-                            }
-                        })
-                        .collect(),
+                    filters: (0..random.below(3)).map(|_| filter(random, &field)).collect(),
                 }
             }
             25 => Operation::ReorderRows {
@@ -554,7 +704,50 @@ impl World {
     }
 }
 
-pub(super) const KINDS: u64 = 46;
+/// A random filter (R155), some with a value that doesn't fit its op.
+fn filter(random: &mut Random, field: &dyn Fn(&mut Random) -> FieldId) -> crate::filters::RowFilter {
+    use crate::filters::{FilterOp, RowFilter};
+    let op = FilterOp::ALL[random.below(7) as usize];
+    let value = match op {
+        FilterOp::Filled | FilterOp::Empty if random.chance(4) => Value::number(1.0),
+        FilterOp::Filled | FilterOp::Empty => Value::Empty,
+        FilterOp::Contains => Value::text("n"),
+        _ => Value::number(random.below(9) as f64),
+    };
+    RowFilter {
+        field: field(random),
+        op,
+        value,
+    }
+}
+
+/// A List of one or two items, or an Object: a cell that holds more cells.
+fn nested(random: &mut Random) -> Value {
+    if random.chance(3) {
+        return Value::from(object(&[("n", random.below(5) as f64)]));
+    }
+    let items = (0..random.below(2) + 1).map(|_| Slot::new(Value::number(random.below(9) as f64)));
+    Value::from(List::from_slots(items).unwrap())
+}
+
+/// A cell of a row to insert: a value, a List, a formula, some with a
+/// style or a validation.
+fn table_cell(random: &mut Random, formulas: &[&str]) -> Slot {
+    let slot = match random.below(6) {
+        0 => Slot::empty(),
+        1 => Slot::new(Value::text(["n", "m", "N"][random.below(3) as usize])),
+        2 => super::wire::formula_text(random.pick(formulas)),
+        3 => Slot::new(nested(random)),
+        _ => Slot::new(Value::number(random.below(9) as f64)),
+    };
+    Slot {
+        style: random.chance(4).then_some(StyleId(1)),
+        validation: random.chance(6).then_some(ValidationId(1)),
+        ..slot
+    }
+}
+
+pub(super) const KINDS: u64 = 48;
 
 /// Names `insert_field` and `rename_field` draw from: `qty` is `Qty` in
 /// another spelling, and the last two are refused (R25).
@@ -702,8 +895,16 @@ pub(super) fn with_new_ids(random: &mut Random, operations: &mut [Operation]) ->
 
 /// The starting document: Grids `Alpha` and `Beta`, block `Gamma` with
 /// properties and a Table, a named item, a sheet, a comment, two looks and a
-/// validation, all made through transactions.
+/// validation, all made through transactions. The Table has same-row
+/// formulas, nested Lists, and rows with styles and heights, and another one
+/// like it sits inside an Object (R240).
 pub(super) fn start(random: &mut Random) -> (Document, World) {
+    start_with(random, true)
+}
+
+/// `start`, or without the richer Tables, as it was when the earlier seeds
+/// were pinned.
+fn start_with(random: &mut Random, rich: bool) -> (Document, World) {
     let functions = functions();
     let mut doc = Document::new();
     let run = |doc: &mut Document, operations: Vec<Operation>| {
@@ -729,7 +930,12 @@ pub(super) fn start(random: &mut Random) -> (Document, World) {
     let x = doc.keys.intern("x");
     let orders = doc.keys.intern("orders");
     let matrix = doc.keys.intern("matrix");
-    let world = World {
+    let holder = doc.keys.intern("box");
+    let inner = Address::block(ids[2])
+        .then(Step::Key(holder))
+        .then(Step::Key(doc.keys.intern("lines")));
+    let mut world = World {
+        tables: Vec::new(),
         data,
         keys,
         info,
@@ -738,11 +944,23 @@ pub(super) fn start(random: &mut Random) -> (Document, World) {
         matrix,
         gamma: ids[2],
     };
-    let mut table = Table::new(&["Name", "Qty"]).unwrap();
+    let names: &[&str] = if rich {
+        &["Name", "Qty", "Total", "Parts"]
+    } else {
+        &["Name", "Qty"]
+    };
+    let mut table = Table::new(names).unwrap();
     for (name, qty) in [("b", 2.0), ("a", 1.0), ("c", 3.0)] {
-        table
-            .push_row(vec![Slot::new(Value::text(name)), Slot::new(Value::number(qty))])
-            .unwrap();
+        let mut row = vec![Slot::new(Value::text(name)), Slot::new(Value::number(qty))];
+        if rich {
+            row.push(Slot::empty());
+            row.push(if name == "a" {
+                Slot::new(List::from_slots([Slot::new(Value::number(4.0))]).unwrap().into())
+            } else {
+                Slot::empty()
+            });
+        }
+        table.push_row(row).unwrap();
     }
     let mut setup = vec![
         Operation::RenameBlock {
@@ -759,7 +977,7 @@ pub(super) fn start(random: &mut Random) -> (Document, World) {
         },
         Operation::SetProperty {
             at: Address::block(ids[2]).then(Step::Key(orders)),
-            slot: Slot::new(table.into()),
+            slot: Slot::new(table.clone().into()),
         },
         Operation::SetProperty {
             at: Address::block(ids[2]).then(Step::Key(matrix)),
@@ -792,7 +1010,51 @@ pub(super) fn start(random: &mut Random) -> (Document, World) {
             slot: Slot::new(Grid::new().into()),
         });
     }
-    run(&mut doc, setup);
+    if rich {
+        let stock = BlockId::made_by(setup.len());
+        let mut held = Object::new();
+        held.set("lines", Slot::new(table.clone().into())).unwrap();
+        setup.extend([
+            Operation::AddBlock,
+            Operation::RenameBlock {
+                block: stock,
+                name: "Stock".into(),
+            },
+            Operation::SetProperty {
+                at: Address::block(stock).then(Step::Key(data)),
+                slot: Slot::new(table.into()),
+            },
+            Operation::SetProperty {
+                at: Address::block(ids[2]).then(Step::Key(holder)),
+                slot: Slot::new(held.into()),
+            },
+        ]);
+        let tables = [world.table(), inner, Address::block(stock).then(Step::Key(data))];
+        for (at, formulas) in tables.iter().zip(ROW_FORMULAS) {
+            setup.extend((0..3).map(|row| Operation::SetFormula {
+                at: at.clone().then(Step::Field(FieldId(2), row)),
+                text: formulas[0].into(),
+            }));
+            setup.push(Operation::SetLineStyle {
+                at: at.clone(),
+                axis: Axis::Rows,
+                line: 0,
+                style: Some(StyleId(1)),
+            });
+            setup.push(Operation::SetLineSize {
+                at: at.clone(),
+                axis: Axis::Rows,
+                line: 1,
+                size: Some(6),
+            });
+        }
+        world.tables = tables.to_vec();
+    }
+    for made in run(&mut doc, setup) {
+        if let (Made::Block(stock), Some(table)) = (made, world.tables.last_mut()) {
+            table.root = Root::Block(stock);
+        }
+    }
     let mut filling = Vec::new();
     for _ in 0..12 {
         let at = world.cell_in(random, &doc, u64::MAX);
@@ -806,6 +1068,12 @@ pub(super) fn start(random: &mut Random) -> (Document, World) {
                 at,
                 value: Value::number(random.below(9) as f64),
             }
+        });
+    }
+    if rich {
+        filling.push(Operation::SetFormula {
+            at: world.cell_in(random, &doc, u64::MAX),
+            text: random.pick(TABLE_FORMULAS).to_string(),
         });
     }
     filling.push(Operation::AddComment {
@@ -829,11 +1097,54 @@ struct Found {
     refused: u64,
     /// Applied operations of each kind, by kind.
     kinds: Vec<u64>,
+    /// Applied operations on a Table's rows (R240): rows inserted, deleted,
+    /// sorted and reordered, and filters set.
+    rows: [u64; 5],
     set_aside: u64,
     fresh: u64,
     filled: u64,
     mismatches: Vec<String>,
     shown: Vec<String>,
+}
+
+impl Found {
+    fn add(&mut self, other: Found) {
+        self.documents += other.documents;
+        self.applied += other.applied;
+        self.refused += other.refused;
+        self.set_aside += other.set_aside;
+        self.fresh += other.fresh;
+        self.filled += other.filled;
+        self.kinds.resize(KINDS as usize, 0);
+        for (sum, n) in self.kinds.iter_mut().zip(other.kinds) {
+            *sum += n;
+        }
+        for (sum, n) in self.rows.iter_mut().zip(other.rows) {
+            *sum += n;
+        }
+        self.mismatches.extend(other.mismatches);
+    }
+}
+
+/// Runs seeds 1 to `documents` on every core and answers what each thread
+/// found, in the order of its first seed.
+pub(super) fn on_every_core<T: Default + Send>(documents: u64, run: impl Fn(u64, &mut T) + Sync) -> Vec<T> {
+    let cores = std::thread::available_parallelism().map_or(1, usize::from) as u64;
+    let run = &run;
+    std::thread::scope(|scope| {
+        let threads: Vec<_> = (0..cores)
+            .map(|core| {
+                scope.spawn(move || {
+                    let mut found = T::default();
+                    for seed in (1 + core..=documents).step_by(cores as usize) {
+                        run(seed, &mut found);
+                    }
+                    found
+                })
+            })
+            .collect();
+        threads.into_iter().map(|thread| thread.join().unwrap()).collect()
+    })
 }
 
 fn run_one(seed: u64, transactions: u64, found: &mut Found) {
@@ -843,7 +1154,8 @@ fn run_one(seed: u64, transactions: u64, found: &mut Found) {
 fn run_kinds(seed: u64, transactions: u64, found: &mut Found, kinds_drawn: u64) {
     let functions = functions();
     let mut random = Random(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
-    let (mut doc, world) = start(&mut random);
+    let rich = kinds_drawn == KINDS;
+    let (mut doc, world) = start_with(&mut random, rich);
     let mut prints = vec![fingerprint(&mut doc)];
     let mut records = Vec::new();
     for _ in 0..transactions {
@@ -860,7 +1172,22 @@ fn run_kinds(seed: u64, transactions: u64, found: &mut Found, kinds_drawn: u64) 
             operations = add_and_fill(&mut random, &world);
             kinds.clear();
         }
+        if rich && !filling && random.chance(5) {
+            operations = world.row_operations(&mut random, &doc);
+            kinds.clear();
+        }
         let fresh = with_new_ids(&mut random, &mut operations) || filling;
+        let mut rows = [0; 5];
+        for operation in &operations {
+            match operation {
+                Operation::InsertRows { .. } => rows[0] += 1,
+                Operation::DeleteRows { .. } => rows[1] += 1,
+                Operation::SortRows { .. } => rows[2] += 1,
+                Operation::ReorderRows { .. } => rows[3] += 1,
+                Operation::SetFilters { .. } => rows[4] += 1,
+                _ => {}
+            }
+        }
         let before = prints.last().unwrap().clone();
         let counters = doc.counters();
         let shown = format!("{operations:?}");
@@ -870,6 +1197,9 @@ fn run_kinds(seed: u64, transactions: u64, found: &mut Found, kinds_drawn: u64) 
                 found.applied += 1;
                 found.fresh += u64::from(fresh);
                 found.filled += u64::from(filling);
+                for (sum, n) in found.rows.iter_mut().zip(rows) {
+                    *sum += n;
+                }
                 for kind in kinds {
                     found.kinds.resize(KINDS as usize, 0);
                     found.kinds[kind as usize] += 1;
@@ -983,13 +1313,14 @@ fn r104_random_transactions_undo_and_redo_to_the_same_document() {
         .and_then(|n| n.parse().ok())
         .unwrap_or(300);
     let mut found = Found::default();
-    for seed in 1..=documents {
-        run_one(seed, 12, &mut found);
+    for part in on_every_core(documents, |seed, found| run_one(seed, 12, found)) {
+        found.add(part);
     }
     if documents > 300 {
         eprintln!(
             "undo fuzz: {} documents checked, {} set aside (spills feeding themselves), {} transactions applied ({} with \"new #k\", {} adding and filling a block), \
-             {} refused and rolled back, operations by kind {:?}, {} mismatches",
+             {} refused and rolled back, operations by kind {:?}, rows inserted {}, deleted {}, sorted {}, reordered {}, \
+             filters set {}, {} mismatches",
             found.documents,
             found.set_aside,
             found.applied,
@@ -997,6 +1328,11 @@ fn r104_random_transactions_undo_and_redo_to_the_same_document() {
             found.filled,
             found.refused,
             found.kinds,
+            found.rows[0],
+            found.rows[1],
+            found.rows[2],
+            found.rows[3],
+            found.rows[4],
             found.mismatches.len()
         );
         for mismatch in &found.mismatches {
@@ -1013,6 +1349,11 @@ fn r104_random_transactions_undo_and_redo_to_the_same_document() {
         found.kinds.len() == KINDS as usize && found.kinds.iter().all(|&n| n > 0),
         "every kind applied: {:?}",
         found.kinds
+    );
+    assert!(
+        found.rows.iter().all(|&n| n * 20 >= documents),
+        "too few of a row operation applied: {:?}",
+        found.rows
     );
 }
 
