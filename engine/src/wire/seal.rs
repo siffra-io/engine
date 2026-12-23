@@ -243,6 +243,10 @@ impl Sealer {
                 self.option(before.as_ref(), Sealer::named_style);
                 self.option(after.as_ref(), Sealer::named_style);
             }
+            Entry::Rows(entry) => {
+                self.u8(14);
+                self.rows_entry(entry);
+            }
             Entry::Settings { before, after } => {
                 self.u8(12);
                 self.object(before);

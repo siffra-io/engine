@@ -10,7 +10,8 @@ use crate::list::List;
 use crate::object::Object;
 use crate::shared::Shared;
 use crate::slot::{Input, Slot, StyleId, ValidationId};
-use crate::table::{Field, FieldId, Table};
+use crate::table::{Field, FieldId, Table, TableRow};
+use crate::table_rows::{RowsChange, RowsEntry};
 use crate::value::{ErrorValue, Literal, Value};
 use crate::wire::seal::SEAL_DEPTH;
 use crate::wire::unseal::{Opened, Unsealer};
@@ -141,17 +142,7 @@ impl Unsealer<'_> {
                 for (field, id) in self.lines()? {
                     table.set_field_validation(FieldId(field), Some(ValidationId(id)))?;
                 }
-                let mut filters = Vec::new();
-                for _ in 0..self.count()? {
-                    let field = FieldId(self.u32()?);
-                    let op = FilterOp::of_byte(self.u8()?).ok_or(EngineError::RecordMismatch)?;
-                    filters.push(RowFilter {
-                        field,
-                        op,
-                        value: self.value(depth)?,
-                    });
-                }
-                table.set_filters(filters)?;
+                table.set_filters(self.filters(depth)?)?;
                 Value::from(table)
             }
             13 => {
@@ -182,6 +173,70 @@ impl Unsealer<'_> {
             }
             _ => return Err(wrong),
         })
+    }
+
+    fn filters(&mut self, depth: usize) -> Opened<Vec<RowFilter>> {
+        let mut filters = Vec::new();
+        for _ in 0..self.count()? {
+            let field = FieldId(self.u32()?);
+            let op = FilterOp::of_byte(self.u8()?).ok_or(EngineError::RecordMismatch)?;
+            let value = self.value(depth)?;
+            filters.push(RowFilter { field, op, value });
+        }
+        Ok(filters)
+    }
+
+    /// A change to a Table's rows (R240).
+    pub(super) fn rows_entry(&mut self) -> Opened<RowsEntry> {
+        let at = self.address()?;
+        let mut fields = Vec::new();
+        for _ in 0..self.count()? {
+            fields.push(FieldId(self.u32()?));
+        }
+        let count = self.place()?;
+        let change = match self.u8()? {
+            0 => RowsChange::Inserted {
+                at: self.place()?,
+                rows: self.rows(fields.len())?,
+            },
+            1 => RowsChange::Deleted {
+                at: self.place()?,
+                rows: self.rows(fields.len())?,
+            },
+            2 => {
+                let (before, after) = (self.u64()?, self.u64()?);
+                let mut order = Vec::new();
+                for _ in 0..self.count()? {
+                    order.push(self.u32()?);
+                }
+                RowsChange::Ordered { order, before, after }
+            }
+            3 => RowsChange::Filtered {
+                before: self.filters(0)?,
+                after: self.filters(0)?,
+            },
+            _ => return Err(EngineError::RecordMismatch),
+        };
+        Ok(RowsEntry {
+            at,
+            fields,
+            count,
+            change,
+        })
+    }
+
+    fn rows(&mut self, fields: usize) -> Opened<Vec<TableRow>> {
+        let mut rows = Vec::new();
+        for _ in 0..self.count()? {
+            let mut row = TableRow::new(Vec::with_capacity(fields));
+            for _ in 0..fields {
+                row.cells.push(self.slot(0)?);
+            }
+            row.style = self.option_u32()?.map(StyleId);
+            row.height = self.option_u32()?;
+            rows.push(row);
+        }
+        Ok(rows)
     }
 
     pub(super) fn error_kind(&mut self) -> Opened<ErrorKind> {

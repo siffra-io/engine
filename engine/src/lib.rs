@@ -29,7 +29,7 @@ use calc::{calc_marks, calc_order, calc_shift, calc_slice, recalc_context};
 mod document;
 use document::{
     comments, content, copy, copy_block, error, fill, fill_series, fill_text, filters, kinds, limits, locks,
-    named_styles, names, new_ids, new_ids_in_values, record, sort, transaction,
+    named_styles, names, new_ids, new_ids_in_values, record, sort, table_rows, transaction,
 };
 pub mod entry;
 mod file;
@@ -55,7 +55,7 @@ pub use shapes::shaped_for_bench;
 mod styles;
 use styles::{check, rule_shift, validations};
 mod value;
-use value::{array, case, depth_count, fast_hash, list, object, same, shared, slot, table};
+use value::{array, case, depth_count, digest, fast_hash, list, object, same, shared, slot, table};
 pub mod wire;
 
 #[cfg(test)]
@@ -114,7 +114,7 @@ pub(crate) use {
     record::Record,
     slot::{Input, StyleId, ValidationId},
     styles::{LookParts, NamedStyleId, PartKind, format_sections},
-    table::{FieldId, Table},
+    table::{FieldId, Table, TableRow},
     transaction::{Applied, BlockCopy, Made, Operation, Transaction},
     value::ErrorValue,
     wire::answer::Answer,

@@ -7,13 +7,14 @@
 use crate::array::Array;
 use crate::comments::Comment;
 use crate::document::{Block, Sheet};
+use crate::filters::RowFilter;
 use crate::grid::Grid;
 use crate::list::List;
 use crate::names::{Named, NamedItem};
 use crate::object::Object;
 use crate::shared::Shared;
 use crate::slot::{Input, Slot};
-use crate::table::Table;
+use crate::table::{Table, TableRow};
 use crate::value::{Literal, Value};
 
 pub(crate) fn same_slot(a: &Slot, b: &Slot) -> bool {
@@ -108,17 +109,31 @@ fn same_table(a: &Table, b: &Table) -> bool {
             && a.field_validation(f.id) == b.field_validation(g.id)
     });
     fields_same
-        && a.filters().len() == b.filters().len()
-        && a.filters()
-            .iter()
-            .zip(b.filters())
-            .all(|(f, g)| f.field == g.field && f.op == g.op && same_value(&f.value, &g.value))
+        && same_filters(a.filters(), b.filters())
         && (0..a.row_count()).all(|row| {
             a.row_style(row) == b.row_style(row)
                 && a.row_height(row) == b.row_height(row)
                 && fields
                     .iter()
                     .all(|field| same_option(a.get(row, field.id), b.get(row, field.id), same_slot))
+        })
+}
+
+pub(crate) fn same_filters(a: &[RowFilter], b: &[RowFilter]) -> bool {
+    a.len() == b.len()
+        && a.iter()
+            .zip(b)
+            .all(|(f, g)| f.field == g.field && f.op == g.op && same_value(&f.value, &g.value))
+}
+
+/// Rows with the same cells, style and height, in the same order (R240).
+pub(crate) fn same_rows(a: &[TableRow], b: &[TableRow]) -> bool {
+    a.len() == b.len()
+        && a.iter().zip(b).all(|(a, b)| {
+            a.style == b.style
+                && a.height == b.height
+                && a.cells.len() == b.cells.len()
+                && a.cells.iter().zip(&b.cells).all(|(s, t)| same_slot(s, t))
         })
 }
 

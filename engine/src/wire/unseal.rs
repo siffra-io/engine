@@ -92,6 +92,10 @@ impl Unsealer<'_> {
         }
         Ok(n as usize)
     }
+    /// A number of rows, or a row's position: not how many follow here.
+    pub(super) fn place(&mut self) -> Opened<usize> {
+        usize::try_from(self.u64()?).map_err(|_| EngineError::RecordMismatch)
+    }
     pub(super) fn bool(&mut self) -> Opened<bool> {
         match self.u8()? {
             0 => Ok(false),
@@ -245,6 +249,7 @@ impl Unsealer<'_> {
                 before: self.option_named_style()?,
                 after: self.option_named_style()?,
             },
+            14 => Entry::Rows(self.rows_entry()?),
             _ => return Err(EngineError::RecordMismatch),
         })
     }

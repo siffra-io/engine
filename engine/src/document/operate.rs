@@ -10,6 +10,7 @@ use crate::record::{Entry, Record};
 use crate::shared::Shared;
 use crate::slot::{Input, Slot};
 use crate::table::Table;
+use crate::table_rows::holding;
 use crate::value::Value;
 
 use crate::transaction::{Applied, Made, Operation, Transaction};
@@ -296,29 +297,13 @@ impl Document {
             Operation::DeleteLines { block, axis, at, count } => {
                 self.shift_lines(block, axis, LineShift::Delete { at, count })?;
             }
-            Operation::InsertRows { table, at, rows } => self.change_table(&table, |t| {
-                for (offset, row) in rows.into_iter().enumerate() {
-                    t.insert_row(at + offset, row)?;
-                }
-                Ok(())
-            })?,
-            Operation::DeleteRows { table, at, count } => self.change_table(&table, |t| {
-                if at.checked_add(count).is_none_or(|end| end > t.row_count()) {
-                    return Err(EngineError::OutOfRange);
-                }
-                for _ in 0..count {
-                    t.remove_row(at)?;
-                }
-                Ok(())
-            })?,
+            Operation::InsertRows { table, at, rows } => self.insert_rows(&table, at, rows)?,
+            Operation::DeleteRows { table, at, count } => self.delete_rows(&table, at, count)?,
             Operation::SortRows {
                 table,
                 field,
                 descending,
-            } => {
-                let results = self.sort_results(&table, field);
-                self.change_table(&table, |t| t.sort_rows(field, descending, &results))?
-            }
+            } => self.sort_table(&table, field, descending)?,
             Operation::InsertField { table, at, name } => {
                 let mut made = None;
                 self.change_table(&table, |t| {
@@ -333,8 +318,8 @@ impl Document {
             }
             Operation::MoveField { table, field, to } => self.change_table(&table, |t| t.move_field(field, to))?,
             Operation::RenameProperty { at, name } => self.rename_property(&at, &name)?,
-            Operation::SetFilters { table, filters } => self.change_table(&table, |t| t.set_filters(filters))?,
-            Operation::ReorderRows { table, order } => self.change_table(&table, |t| t.reorder_rows(&order))?,
+            Operation::SetFilters { table, filters } => self.filter_table(&table, filters)?,
+            Operation::ReorderRows { table, order } => self.reorder_table(&table, order)?,
             Operation::InsertItems { list, at, items } => self.change_list(&list, |l| {
                 for (offset, item) in items.into_iter().enumerate() {
                     l.insert(at + offset, item)?;
@@ -430,36 +415,23 @@ impl Document {
         self.tracked(at, |doc| doc.set_slot(at, slot)).map(|_| ())
     }
 
-    /// Changes the Table at `at`: a new Table in the same slot, so the
-    /// record holds the Table before and after (R73, R101).
+    /// Changes the fields of the Table at `at`: a new Table in the same slot,
+    /// so the record holds the Table before and after (R140).
     fn change_table(
         &mut self,
         at: &Address,
         change: impl FnOnce(&mut Table) -> Result<(), EngineError>,
     ) -> Result<(), EngineError> {
-        let slot = match self.peek(at) {
-            Some(slot) => slot,
-            None => {
-                self.reach(at)?;
-                return Err(EngineError::MissingProperty);
-            }
-        };
-        let Some(Value::Table(table)) = slot.value() else {
-            return Err(EngineError::InvalidReference);
-        };
-        let mut table = (**table).clone();
+        let (slot, mut table) = self.table_at(at)?;
         change(&mut table)?;
-        let slot = Slot {
-            input: Input::Value(Value::Table(Shared::new(table))),
-            ..slot
-        };
+        let slot = holding(slot, table);
         self.tracked(at, |doc| doc.set_slot(at, slot)).map(|_| ())
     }
 
     /// R150: the results of a Table field's formulas, by row position, as
     /// last calculated: what a sort by the field orders them by. A formula
     /// not yet calculated reads Empty.
-    fn sort_results(&self, table: &Address, field: crate::table::FieldId) -> Vec<Value> {
+    pub(crate) fn sort_results(&self, table: &Address, field: crate::table::FieldId) -> Vec<Value> {
         let rows = match self.peek(table).as_ref().and_then(Slot::value) {
             Some(Value::Table(t)) => t.row_count(),
             _ => 0,

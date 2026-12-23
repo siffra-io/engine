@@ -10,6 +10,7 @@ use crate::limits::{GRID_COLUMNS, GRID_ROWS};
 use crate::lines::Axis;
 use crate::names::Named;
 use crate::record::{Changed, Entry};
+use crate::table_rows::RowsEntry;
 
 impl Document {
     /// R107: the changed list for the entries applied and what the
@@ -61,7 +62,7 @@ impl Document {
         };
         for entry in entries {
             match entry {
-                Entry::Slot { at, .. } => slot(at, &mut changed, &mut cells),
+                Entry::Slot { at, .. } | Entry::Rows(RowsEntry { at, .. }) => slot(at, &mut changed, &mut cells),
                 Entry::Block { id, .. } => {
                     changed.blocks.insert(*id);
                     changed.properties.insert(Address::block(*id));

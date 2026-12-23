@@ -27,6 +27,7 @@ pub(crate) mod rename_property;
 pub(crate) mod replay;
 pub(crate) mod settings;
 pub(crate) mod sort;
+pub(crate) mod table_rows;
 #[cfg(feature = "bench")]
 pub(crate) mod table_rows_bench;
 pub(crate) mod transaction;

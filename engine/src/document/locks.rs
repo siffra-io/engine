@@ -12,6 +12,7 @@ use crate::document::{BlockId, DATA, Document, LOCKED, SheetId};
 use crate::error::EngineError;
 use crate::record::{Entry, Record};
 use crate::slot::{Input, Slot};
+use crate::table_rows::RowsEntry;
 use crate::transaction::Operation;
 use crate::value::{Literal, Value};
 
@@ -227,7 +228,7 @@ impl Document {
             return Ok(());
         }
         let locks = record.entries.iter().any(|entry| match entry {
-            Entry::Slot { at, .. } => self.lock_key(at),
+            Entry::Slot { at, .. } | Entry::Rows(RowsEntry { at, .. }) => self.lock_key(at),
             Entry::Sheet {
                 before: Some(before),
                 after: Some(after),

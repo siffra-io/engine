@@ -164,7 +164,7 @@ fn r20_table_rows_under_fields_with_stable_ids() {
         table.set(0, FieldId(99), number(1.0)),
         EngineError::MissingField
     ));
-    assert!(refused(table.remove_row(5), OUT_OF_RANGE));
+    assert!(refused(table.take_rows(5, 1), OUT_OF_RANGE));
 }
 
 #[test]

@@ -24,10 +24,25 @@ pub struct Field {
 /// One stored row: its cells in field order, and its style (R62) and height in
 /// 4 px units (R64), which move with the row.
 #[derive(Clone, Debug)]
-struct TableRow {
-    cells: Vec<Slot>,
-    style: Option<StyleId>,
-    height: Option<u32>,
+pub(crate) struct TableRow {
+    pub(crate) cells: Vec<Slot>,
+    pub(crate) style: Option<StyleId>,
+    pub(crate) height: Option<u32>,
+}
+
+impl TableRow {
+    /// A row with neither style nor height.
+    pub(crate) fn new(cells: Vec<Slot>) -> TableRow {
+        TableRow {
+            cells,
+            style: None,
+            height: None,
+        }
+    }
+
+    fn holds_nested(&self) -> bool {
+        self.cells.iter().any(|slot| slot.depth() > 0)
+    }
 }
 
 /// Rows under named fields (R20). Field names are unique, compared without
@@ -168,6 +183,13 @@ impl Table {
     fn row(&self, row: usize) -> Option<&TableRow> {
         let &stored = self.order.get(row)?;
         self.rows[stored as usize].as_ref()
+    }
+
+    /// Every row, by position.
+    pub(crate) fn stored_rows(&self) -> impl Iterator<Item = &TableRow> {
+        self.order
+            .iter()
+            .filter_map(|&stored| self.rows[stored as usize].as_ref())
     }
 
     fn row_mut(&mut self, row: usize) -> Result<&mut TableRow, EngineError> {
@@ -351,32 +373,39 @@ impl Table {
     /// only the row order list changes. A row with the wrong number of cells
     /// answers `invalid_shape` (R25).
     pub(crate) fn insert_row(&mut self, at: usize, slots: Vec<Slot>) -> Result<(), EngineError> {
+        self.put_rows(at, vec![TableRow::new(slots)])
+    }
+
+    /// Inserts rows, each with its style and height, before the row at `at`
+    /// (R73, R240), or none of them when one doesn't fit.
+    pub(crate) fn put_rows(&mut self, at: usize, rows: Vec<TableRow>) -> Result<(), EngineError> {
+        if rows.is_empty() {
+            return Ok(());
+        }
         if at > self.order.len() {
             return Err(EngineError::OutOfRange);
         }
-        if slots.len() != self.fields.len() {
-            return Err(EngineError::InvalidShape);
-        }
-        for slot in &slots {
-            check_nested(slot)?;
-        }
-        self.depth = self.depth.max(1 + slots.iter().map(Slot::depth).max().unwrap_or(0));
-        let row = TableRow {
-            cells: slots,
-            style: None,
-            height: None,
-        };
-        let stored = match self.free.pop() {
-            Some(seat) => {
-                self.rows[seat as usize] = Some(row);
-                seat
+        for row in &rows {
+            if row.cells.len() != self.fields.len() {
+                return Err(EngineError::InvalidShape);
             }
-            None => {
-                self.rows.push(Some(row));
-                (self.rows.len() - 1) as u32
-            }
-        };
-        self.order.insert(at, stored);
+            row.cells.iter().try_for_each(check_nested)?;
+        }
+        let mut seats = Vec::with_capacity(rows.len());
+        for row in rows {
+            self.depth = self.depth.max(1 + row.cells.iter().map(Slot::depth).max().unwrap_or(0));
+            seats.push(match self.free.pop() {
+                Some(seat) => {
+                    self.rows[seat as usize] = Some(row);
+                    seat
+                }
+                None => {
+                    self.rows.push(Some(row));
+                    (self.rows.len() - 1) as u32
+                }
+            });
+        }
+        self.order.splice(at..at, seats);
         Ok(())
     }
 
@@ -396,19 +425,22 @@ impl Table {
         Ok(old)
     }
 
-    /// Removes the row at a position and hands back its records (R31). Only
-    /// the row order list changes; the row's seat is reused later (R73).
-    pub(crate) fn remove_row(&mut self, row: usize) -> Result<Vec<Slot>, EngineError> {
-        if row >= self.order.len() {
-            return Err(EngineError::OutOfRange);
-        }
-        let stored = self.order.remove(row);
-        let removed = self.rows[stored as usize].take().map_or_else(Vec::new, |row| row.cells);
-        self.free.push(stored);
-        if removed.iter().any(|slot| slot.depth() > 0) {
+    /// Removes `count` rows from a position and hands them back, each with its
+    /// records (R31), style and height. Only the row order list changes; the
+    /// rows' seats are reused later (R73).
+    pub(crate) fn take_rows(&mut self, at: usize, count: usize) -> Result<Vec<TableRow>, EngineError> {
+        let end = at.checked_add(count).filter(|&end| end <= self.order.len());
+        let end = end.ok_or(EngineError::OutOfRange)?;
+        let seats: Vec<u32> = self.order.drain(at..end).collect();
+        let taken: Vec<TableRow> = seats
+            .iter()
+            .filter_map(|&seat| self.rows[seat as usize].take())
+            .collect();
+        self.free.extend(seats);
+        if taken.iter().any(TableRow::holds_nested) {
             self.recount_depth();
         }
-        Ok(removed)
+        Ok(taken)
     }
 
     /// Puts the rows in a new order (R73): `order[i]` is the current position
@@ -435,8 +467,13 @@ impl Table {
     /// (R43).
     /// R150: a formula sorts by its result, `results[row]` by the row's
     /// position before the sort (Empty when it has none), and moves with
-    /// its row.
-    pub(crate) fn sort_rows(&mut self, field: FieldId, descending: bool, results: &[Value]) -> Result<(), EngineError> {
+    /// its row. Answers the order, as `reorder_rows` takes it.
+    pub(crate) fn sort_rows(
+        &mut self,
+        field: FieldId,
+        descending: bool,
+        results: &[Value],
+    ) -> Result<Vec<usize>, EngineError> {
         let Some(position) = self.position(field) else {
             return Err(EngineError::MissingField);
         };
@@ -447,11 +484,12 @@ impl Table {
                 Some(value) => value,
                 None => results.get(row).unwrap_or(&Value::Empty),
             };
-            keyed.push((crate::sort::SortKey::of(value), stored));
+            keyed.push((crate::sort::SortKey::of(value), row));
         }
         keyed.sort_by(|(a, _), (b, _)| crate::sort::compare(a, b, descending));
-        self.order = keyed.into_iter().map(|(_, stored)| stored).collect();
-        Ok(())
+        let order: Vec<usize> = keyed.into_iter().map(|(_, row)| row).collect();
+        self.reorder_rows(&order)?;
+        Ok(order)
     }
 
     /// Sets or clears a row's style (R62) and hands back the old one.

@@ -58,7 +58,7 @@ fn r73_an_inserted_row_goes_in_by_the_row_order_list() {
 fn r73_a_deleted_row_leaves_the_others_in_place() {
     let (mut table, name, _) = orders();
     let pad = table.get(2, name).unwrap() as *const Slot;
-    let removed = table.remove_row(0).unwrap();
+    let removed = table.take_rows(0, 1).unwrap().remove(0).cells;
     assert_eq!(text_of(removed.first()), "Pen");
     assert_eq!(names(&table, name), ["Ink", "Pad"]);
     assert!(std::ptr::eq(table.get(1, name).unwrap(), pad));
@@ -96,7 +96,7 @@ fn r73_rows_can_be_put_in_a_given_order() {
 #[test]
 fn r73_fields_still_work_through_the_row_order_list() {
     let (mut table, name, price) = orders();
-    table.remove_row(1).unwrap();
+    table.take_rows(1, 1).unwrap();
     table.insert_row(0, vec![text("Cap"), number(1.0)]).unwrap();
     let note = table.add_field("Note").unwrap();
     assert!(table.get(0, note).unwrap().value().unwrap().is_empty());
@@ -153,7 +153,7 @@ fn r62_a_table_rows_style_and_height_move_with_the_row() {
     table.insert_row(0, vec![text("Cap"), number(1.0)]).unwrap();
     assert_eq!(table.row_style(0), None);
     assert_eq!(table.row_style(1), Some(StyleId(7)));
-    table.remove_row(1).unwrap();
+    table.take_rows(1, 1).unwrap();
     // A reused seat starts with no style.
     table.insert_row(0, vec![text("Box"), number(1.0)]).unwrap();
     assert!((0..table.row_count()).all(|row| table.row_style(row).is_none()));
