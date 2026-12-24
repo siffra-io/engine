@@ -155,7 +155,7 @@ pub(super) fn calculate(name: &str, a: [f64; 9]) -> Result<f64, ErrorKind> {
             let result = coupon.finite().zip(accrued.finite()).and_then(|(coupon, accrued)| {
                 let incoming = redemption + coupon;
                 let outgoing = quote + accrued;
-                (incoming.is_finite() && outgoing.is_finite()).then(|| (incoming / outgoing - 1.0) * factor)
+                (incoming.is_finite() && outgoing.is_finite()).then_some((incoming / outgoing - 1.0) * factor)
             });
             if let Some(result) = result.filter(|value| value.is_finite()) {
                 result

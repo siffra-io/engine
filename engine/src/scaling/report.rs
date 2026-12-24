@@ -65,7 +65,7 @@ pub(crate) fn exponent(points: &[(f64, f64)]) -> Option<f64> {
         num += (x - mx) * (y - my);
         den += (x - mx) * (x - mx);
     }
-    (den > 0.0).then(|| num / den)
+    (den > 0.0).then_some(num / den)
 }
 
 /// The markdown report.
