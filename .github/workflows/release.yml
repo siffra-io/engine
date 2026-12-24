@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     environment: npm
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The version in rust-toolchain.toml.
       - run: rustup toolchain install
       - uses: pnpm/action-setup@v4
