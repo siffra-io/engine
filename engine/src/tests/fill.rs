@@ -406,3 +406,76 @@ fn r204_a_fill_in_two_goes_is_the_fill_in_one() {
         }
     }
 }
+
+/// A block whose `data` is `value`.
+fn holding(page: &mut Page, name: &str, value: Value) -> BlockId {
+    let block = BlockId::made_by(0);
+    let data = page.engine.document_mut().keys.intern("data");
+    let changes = page.apply(vec![
+        Operation::AddBlock,
+        Operation::SetProperty {
+            at: Address::block(block).then(Step::Key(data)),
+            slot: Slot::new(value),
+        },
+        Operation::RenameBlock {
+            block,
+            name: name.into(),
+        },
+    ]);
+    let Made::Block(block) = changes.made[0] else { panic!() };
+    block
+}
+
+/// GRID-251: the size is checked before any cell is written out, so a
+/// damaged message can't use up the memory. Written out, 268 million rows are
+/// tens of gigabytes: without the check this test doesn't end.
+#[test]
+fn r204_a_fill_that_is_too_big_is_refused_before_it_starts() {
+    const HUGE: u32 = 1 << 28;
+    let mut page = Page::new();
+    let grid = column(&mut page, "Sheet", 0, &["1", "2"]);
+    let slots = || ["Jan", "Feb"].map(|month| Slot::new(Value::text(month)));
+    let list = holding(&mut page, "Months", Value::from(List::from_slots(slots()).unwrap()));
+    let mut table = Table::new(&["Month"]).unwrap();
+    for slot in slots() {
+        table.insert_row(table.row_count(), vec![slot]).unwrap();
+    }
+    let table = holding(&mut page, "Year", Value::from(table));
+    let start = fingerprint(page.engine.document_mut());
+    for block in [grid, list, table] {
+        for to in [FillTo::Down, FillTo::Right] {
+            for count in [HUGE, u32::MAX] {
+                let error = refused(
+                    &mut page,
+                    vec![fill(block, (0, 1), (0, 0), to, count, FillMode::Series)],
+                );
+                assert_eq!(error, EngineError::OutOfRange, "{to:?} {count}");
+            }
+        }
+    }
+    // One row past a Grid's last one.
+    let past = crate::limits::GRID_ROWS - 1;
+    let error = refused(
+        &mut page,
+        vec![fill(grid, (0, 1), (0, 0), FillTo::Down, past, FillMode::Copy)],
+    );
+    assert_eq!(error, EngineError::OutOfRange);
+    assert_eq!(fingerprint(page.engine.document_mut()), start);
+    // An Array takes what fits (R149), however much is asked for.
+    let mut array = Array::new(4, 1).unwrap();
+    array.set(0, 0, Slot::new(Value::number(1.0))).unwrap();
+    array.set(1, 0, Slot::new(Value::number(2.0))).unwrap();
+    let array = holding(&mut page, "Run", Value::from(array));
+    page.apply(vec![fill(array, (0, 1), (0, 0), FillTo::Down, HUGE, FillMode::Series)]);
+    let data = page.engine.document_mut().keys.intern("data");
+    let held = page
+        .engine
+        .document()
+        .peek(&Address::block(array).then(Step::Key(data)));
+    let Some(Value::Array(array)) = held.as_ref().and_then(Slot::value) else {
+        panic!("{held:?}")
+    };
+    let last = array.get(3, 0).and_then(Slot::value);
+    assert_eq!(format!("{last:?}"), format!("{:?}", Some(&Value::number(4.0))));
+    assert_eq!(array.rows(), 4);
+}
