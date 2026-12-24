@@ -114,7 +114,7 @@ pub(crate) fn build(
         let id = u32::try_from(id).map_err(|_| EngineError::DamagedFile)?;
         match looks.next_if(|(at, _)| *at == id) {
             Some((_, look)) => {
-                if damaged(doc.add_style(look.clone()))? != StyleId(id) {
+                if damaged(doc.add_saved_style(look.clone()))? != StyleId(id) {
                     return Err(EngineError::DamagedFile);
                 }
                 looks_with_texts.push((StyleId(id), look));
@@ -148,6 +148,15 @@ pub(crate) fn build(
                 damaged(doc.set_property(BlockId(*id), key, crate::formulas_as_text::texts_emptied(slot)))?;
             }
         }
+    }
+    // The named items the same way: a formula reads a Table a Name holds, or
+    // points at, by its fields.
+    for (id, _, content) in &parts.names {
+        let content = match content {
+            NamedIn::Value(slot) => Named::Value(crate::formulas_as_text::texts_emptied(slot)),
+            NamedIn::Reference(reference) => Named::Reference(reference.clone()),
+        };
+        damaged(doc.change_named_item(NameId(*id), content))?;
     }
     // The looks' formulas, now that every block holds its Grid, Table or
     // value. A part two looks share is compiled once.
@@ -228,7 +237,14 @@ pub(crate) fn build(
             }
             NamedIn::Reference(reference) => Named::Reference(reference),
         };
+        // A Name whose cell was deleted stays so, whatever is there now.
+        let deleted = matches!(&content, Named::Reference(reference) if reference.deleted);
         damaged(doc.change_named_item(NameId(id), content))?;
+        if deleted
+            && let Some(Named::Reference(reference)) = doc.names.get_mut(&NameId(id)).map(|item| &mut item.content)
+        {
+            reference.deleted = true;
+        }
     }
     for (id, anchor, mut object) in std::mem::take(&mut parts.comments) {
         fits(id.0.into(), next_comment.into())?;

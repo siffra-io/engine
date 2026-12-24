@@ -202,16 +202,43 @@ impl Compiler<'_> {
         }))
     }
 
+    /// R199: the Name or block a file's text calls, before its `(`. A call
+    /// follows its Name through a rename, so a file can hold one by a name
+    /// that can't be typed there: with a space (`'Tax rate'(5)`), or a
+    /// function's (`Sum(5)`, where the function itself is saved as `SUM`).
+    pub(crate) fn saved_callee(&self, name: &str) -> Option<Node> {
+        if !self.saved || self.peek() != Some('(') || self.local(name).is_some() {
+            return None;
+        }
+        let (target, spelled) = match self.doc.namespace.owner(name)? {
+            Owner::Name(id) => (Target::Name(id), &*self.doc.named_item(id)?.name),
+            Owner::Block(id) => (Target::Block(id), self.doc.block_name(id)?),
+        };
+        (spelled == name).then(|| {
+            Node::Reference(FormulaRef {
+                target,
+                path: Vec::new(),
+                range: None,
+                deleted: false,
+            })
+        })
+    }
+
+    /// A call of what `callee` gives; its `(` has been read.
+    pub(crate) fn invoke(&mut self, callee: Node) -> Result<Node, EngineError> {
+        self.enter()?;
+        let arguments = self.arguments();
+        self.depth -= 1;
+        Ok(Node::Invoke(Box::new(callee), arguments?))
+    }
+
     /// R181: `(…)` right after something that can give a function — a
     /// LAMBDA, a call (a LET too), another such call or a group — calls what it gives,
     /// as often as written: `LAMBDA(x, x*2)(5)`, `make(2)(3)`.
     pub(crate) fn invocations(&mut self, mut node: Node) -> Result<Node, EngineError> {
         while self.peek() == Some('(') && invocable(&node) {
             self.at += 1;
-            self.enter()?;
-            let arguments = self.arguments();
-            self.depth -= 1;
-            node = Node::Invoke(Box::new(node), arguments?);
+            node = self.invoke(node)?;
         }
         Ok(node)
     }

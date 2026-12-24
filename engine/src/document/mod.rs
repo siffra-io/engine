@@ -623,6 +623,18 @@ impl Document {
     /// validation the document doesn't have answers `missing_style` or
     /// `missing_validation`. A refused look adds nothing.
     pub(crate) fn add_style(&mut self, parts: LookParts) -> Result<StyleId, EngineError> {
+        self.check_look(&parts)?;
+        Ok(self.styles.add(parts))
+    }
+
+    /// `add_style` for a look a file holds: it takes the next id, whether or
+    /// not one like it is there (R199).
+    pub(crate) fn add_saved_style(&mut self, parts: LookParts) -> Result<StyleId, EngineError> {
+        self.check_look(&parts)?;
+        Ok(self.styles.add_saved(parts))
+    }
+
+    fn check_look(&self, parts: &LookParts) -> Result<(), EngineError> {
         // A look with no parts never gets an id: no style is no id (R60).
         if parts.is_empty() {
             return Err(EngineError::InvalidShape);
@@ -642,7 +654,7 @@ impl Document {
                 self.check_object_pointers(part)?;
             }
         }
-        Ok(self.styles.add(parts))
+        Ok(())
     }
 
     /// Adds a validation object to the shared table and answers its id (R65).

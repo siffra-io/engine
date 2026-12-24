@@ -13,7 +13,7 @@ use crate::reach::{At, Reached};
 use crate::value::Value;
 
 /// The text of a reference that points at nothing any more.
-const BROKEN: &str = "#REF!";
+pub(crate) const BROKEN: &str = "#REF!";
 
 /// One reference's byte span in formula text: start, end, the reference.
 pub(crate) type RefSpan = (usize, usize, FormulaRef);
@@ -564,7 +564,7 @@ fn part_text(coord: Coord, position: u32, letters: bool) -> String {
 
 /// A field name after `[@`: as it is, or in a second bracket when it holds
 /// a bracket of its own (`[@[a]b]]` can't be read back, so `]` stays out).
-fn here_field(name: &str) -> String {
+pub(crate) fn here_field(name: &str) -> String {
     if name.contains('[') {
         format!("[{name}]")
     } else {

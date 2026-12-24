@@ -36,6 +36,9 @@ pub(crate) struct Compiler<'a> {
     pub(crate) outside_table: bool,
     /// The text comes from a file, which keeps what older rules let in.
     pub(crate) saved: bool,
+    /// The steps being read are kept as written, whatever is there now: a
+    /// saved text's that don't fit it (R199).
+    pub(crate) as_written: bool,
     /// How many groups, calls, array literals and unary operators the reader
     /// is inside (R90, gate 5).
     pub(crate) depth: usize,
@@ -254,6 +257,10 @@ impl<'a> Compiler<'a> {
             '#' => Ok(Node::Error(self.error_literal()?)),
             '\'' => {
                 let name = self.quoted()?;
+                if let Some(callee) = self.saved_callee(&name) {
+                    self.at += 1;
+                    return self.invoke(callee);
+                }
                 self.named(&name, true)
             }
             _ => {
@@ -261,7 +268,7 @@ impl<'a> Compiler<'a> {
                     if !self.any_block {
                         self.own()?;
                     }
-                    return self.steps_after_grid(Target::Own, Vec::new(), token);
+                    return self.own_grid(token);
                 }
                 if (c.is_ascii_digit() || c == '.')
                     && let Some(number) = self.number()?
@@ -286,7 +293,12 @@ impl<'a> Compiler<'a> {
             .unwrap_or(rest.len());
         if rest[end..].starts_with('(') {
             let name = rest[..end].to_string();
-            self.at += end + 1;
+            self.at += end;
+            let callee = self.saved_callee(&name);
+            self.at += 1;
+            if let Some(callee) = callee {
+                return self.invoke(callee);
+            }
             return self.call(&name);
         }
         let dotted = &rest[..end];
@@ -334,7 +346,7 @@ impl<'a> Compiler<'a> {
             match self.neighbour(name.eq_ignore_ascii_case("PREVIOUS")) {
                 // A file saved before R241 can hold the word as a function
                 // there never was: it still reads as that.
-                Err(EngineError::InvalidNeighbour) if self.saved => self.at = inside,
+                Err(_) if self.saved => self.at = inside,
                 read => return read,
             }
         }
@@ -346,10 +358,15 @@ impl<'a> Compiler<'a> {
             Some(id) => {
                 let entry = self.functions.entry(id).ok_or(INVALID)?;
                 let count = arguments.len();
-                if count < entry.min || entry.max.is_some_and(|max| count > max) {
-                    return Err(INVALID);
+                if count >= entry.min && entry.max.is_none_or(|max| count <= max) {
+                    return Ok(Node::Call(id, arguments));
                 }
-                Ok(Node::Call(id, arguments))
+                // R199: saved before there was such a function, which takes
+                // another number of arguments: it stays unknown.
+                if self.saved {
+                    return Ok(Node::UnknownCall(Text::from(name.to_uppercase().as_str()), arguments));
+                }
+                Err(INVALID)
             }
             None => Ok(match self.callee(name) {
                 Some(callee) => Node::Invoke(Box::new(callee), arguments),
