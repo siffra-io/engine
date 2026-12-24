@@ -45,7 +45,7 @@ jobs:
           mkdir -p _site
           cp playground/index.html playground/main.js playground/style.css _site/
           cp -r js/dist _site/dist
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
       - id: deployment
