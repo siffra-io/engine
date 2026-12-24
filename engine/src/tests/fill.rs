@@ -426,7 +426,7 @@ fn holding(page: &mut Page, name: &str, value: Value) -> BlockId {
     block
 }
 
-/// GRID-251: the size is checked before any cell is written out, so a
+/// The size is checked before any cell is written out, so a
 /// damaged message can't use up the memory. Written out, 268 million rows are
 /// tens of gigabytes: without the check this test doesn't end.
 #[test]
