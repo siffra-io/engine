@@ -70,8 +70,9 @@ The WebAssembly build is 4.6 MB, 1.4 MB gzipped.
 
 ## Build and test
 
-You need stable Rust and, for the browser build, the `wasm32-unknown-unknown`
-target. The JavaScript client needs Node 22 and pnpm.
+You need [rustup](https://rustup.rs), which installs the Rust version and the
+`wasm32-unknown-unknown` target that `rust-toolchain.toml` names. The JavaScript
+client needs Node 22 and pnpm.
 
 ```sh
 cd engine

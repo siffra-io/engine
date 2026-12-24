@@ -16,6 +16,8 @@ Thank you for helping. A few things to know first:
   ```
 
   and in `js/`, if you changed it: `pnpm install && pnpm test`.
+- To raise the Rust version, change `channel` in `rust-toolchain.toml` and fix
+  what the new Clippy finds, in a pull request of its own.
 - Every public item has a doc comment, and every `unsafe` block says why it
   is sound. The linters enforce both.
 - `.grid` golden files in `engine/tests/files/` never change: a format change
