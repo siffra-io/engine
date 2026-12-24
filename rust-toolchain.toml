@@ -1,0 +1,7 @@
+# The one Rust version for this repository: rustup reads it for every cargo command, here and in CI, so a new Rust
+# release can't fail the checks by itself. CONTRIBUTING.md says how to raise it.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["clippy", "rustfmt"]
+targets = ["wasm32-unknown-unknown"]

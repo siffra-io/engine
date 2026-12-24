@@ -24,9 +24,8 @@ jobs:
     environment: npm
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
+      # The version in rust-toolchain.toml.
+      - run: rustup toolchain install
       - uses: pnpm/action-setup@v4
         with:
           version: 10
