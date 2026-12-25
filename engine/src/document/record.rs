@@ -16,7 +16,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::address::Address;
+use crate::address::{Address, Root};
 use crate::comments::{Comment, CommentId};
 use crate::document::{Block, BlockId, Document, Sheet, SheetId};
 use crate::error::EngineError;
@@ -25,7 +25,7 @@ use crate::graph::Rect;
 use crate::grid::Removed;
 use crate::lines::{Axis, LineShift};
 use crate::named_styles::NamedStyle;
-use crate::names::{NameId, Named, NamedItem};
+use crate::names::{NameId, NamedItem};
 use crate::object::Object;
 use crate::same::{same_comment, same_named, same_option, same_slot};
 use crate::shared::Text;
@@ -257,24 +257,28 @@ impl Document {
         };
         let before = self.names.get(&id).cloned();
         let result = change(self);
-        let mut after = self.names.get(&id).cloned();
-        // A follow-on change to the item's own content (a rename binding the
-        // item's formula to its new name) has its own entry after this one,
-        // so this entry ends where that one starts (R101).
-        let own = Address::name(id);
-        let follow_on = self.journal.as_ref().and_then(|journal| {
-            journal[index..].iter().find_map(|entry| match entry {
-                Entry::Slot { at, before, .. } if *at == own => Some(before.clone()),
-                _ => None,
-            })
-        });
-        if let (Some(item), Some(Some(content))) = (after.as_mut(), follow_on) {
-            item.content = Named::Value(content);
-        }
+        let after = self.names.get(&id).cloned();
+        self.drop_own_changes(index, Root::Name(id));
         if !same_option(before.as_ref(), after.as_ref(), same_named) {
             self.journal_insert(index, Entry::Named { id, before, after });
         }
         result
+    }
+
+    /// Takes out what a step wrote after `index` about the inside of
+    /// `root`, whose own entry holds all of it as the step left it (R101): a
+    /// new name binds the formulas that wait for it, and the item that takes
+    /// the name can hold one itself (R55). Written twice, an undo would look
+    /// for the item as it was in between (R104).
+    fn drop_own_changes(&mut self, index: usize, root: Root) {
+        let Some(journal) = &mut self.journal else { return };
+        let later = journal.split_off(index.min(journal.len()));
+        journal.extend(later.into_iter().filter(|entry| match entry {
+            Entry::Slot { at, .. }
+            | Entry::Rows(RowsEntry { at, .. })
+            | Entry::FieldFormula(FieldFormulaEntry { at, .. }) => at.root != root,
+            _ => true,
+        }));
     }
 
     /// Runs a change to a comment and writes its before and after.
@@ -308,6 +312,9 @@ impl Document {
         if let Some(index) = index
             && let Some(made) = entry(self, &result)
         {
+            if let Entry::Named { id, .. } = made {
+                self.drop_own_changes(index, Root::Name(id));
+            }
             self.journal_insert(index, made);
         }
         Ok(result)

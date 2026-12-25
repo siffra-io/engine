@@ -631,3 +631,69 @@ fn r101_a_rename_that_binds_the_items_own_formula_undoes_and_redoes() {
     s.doc.redo(&applied.record, &s.functions).unwrap();
     assert_eq!(fingerprint(&mut s.doc), renamed);
 }
+
+/// A Name's content that reads a name nothing holds yet: a formula, and a
+/// List with one inside.
+fn waiting(text: &str) -> [Slot; 2] {
+    let formula = || Slot {
+        input: Input::Text(text.into()),
+        ..Slot::empty()
+    };
+    let list = List::from_slots([Slot::new(Value::number(1.0)), formula()]).unwrap();
+    [formula(), Slot::new(list.into())]
+}
+
+#[test]
+fn r101_a_new_name_whose_own_formula_reads_it_undoes_and_redoes() {
+    for content in waiting("=Later") {
+        let mut s = sheet();
+        s.put("C1", "=Later");
+        s.recalc();
+        let start = fingerprint(&mut s.doc);
+        let applied = apply(
+            &mut s,
+            vec![Operation::AddName {
+                name: "Later".into(),
+                content: Named::Value(content),
+            }],
+        )
+        .unwrap();
+        let added = fingerprint(&mut s.doc);
+        for _ in 0..2 {
+            s.doc.undo(&applied.record, &s.functions).unwrap();
+            assert_eq!(fingerprint(&mut s.doc), start);
+            s.doc.redo(&applied.record, &s.functions).unwrap();
+            assert_eq!(fingerprint(&mut s.doc), added);
+        }
+    }
+}
+
+#[test]
+fn r101_a_rename_to_the_name_a_formula_inside_waits_for_undoes_and_redoes() {
+    for content in waiting("=Delta") {
+        let mut s = sheet();
+        let made = apply(
+            &mut s,
+            vec![Operation::AddName {
+                name: "Rates".into(),
+                content: Named::Value(content),
+            }],
+        )
+        .unwrap()
+        .made;
+        let [Made::Name(name)] = made[..] else { panic!() };
+        let start = fingerprint(&mut s.doc);
+        let rename = Operation::RenameName {
+            name,
+            to: "Delta".into(),
+        };
+        let applied = apply(&mut s, vec![rename]).unwrap();
+        let renamed = fingerprint(&mut s.doc);
+        for _ in 0..2 {
+            s.doc.undo(&applied.record, &s.functions).unwrap();
+            assert_eq!(fingerprint(&mut s.doc), start);
+            s.doc.redo(&applied.record, &s.functions).unwrap();
+            assert_eq!(fingerprint(&mut s.doc), renamed);
+        }
+    }
+}
