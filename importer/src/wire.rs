@@ -167,6 +167,12 @@ pub enum Op {
     MakeGrid {
         block: Block,
     },
+    /// Sets a property of the block to a value (R111).
+    SetProperty {
+        block: Block,
+        key: String,
+        value: Value,
+    },
     AddSheet {
         name: String,
     },
@@ -230,11 +236,16 @@ fn object(w: &mut Writer, entries: &[(String, Value)]) {
 }
 
 fn cell_address(w: &mut Writer, block: Block, cell: Option<(u32, u32)>) {
+    property_address(w, block, "data", cell);
+}
+
+/// A property's address, or a cell's in the Grid it holds.
+fn property_address(w: &mut Writer, block: Block, key: &str, cell: Option<(u32, u32)>) {
     w.u8(step::BLOCK);
     w.u64(block.wire());
     w.count(if cell.is_some() { 2 } else { 1 });
     w.u8(step::KEY);
-    w.text("data");
+    w.text(key);
     if let Some((row, column)) = cell {
         w.u8(step::CELL);
         w.u32(row + 1);
@@ -321,6 +332,18 @@ fn op(w: &mut Writer, o: &Op) {
             w.u8(byte(CommandKind::SetProperty));
             cell_address(w, *block, None);
             w.u8(kind::EMPTY_GRID);
+            // No style, no validation.
+            w.u32(0);
+            w.u32(0);
+        }
+        Op::SetProperty {
+            block,
+            key,
+            value: v,
+        } => {
+            w.u8(byte(CommandKind::SetProperty));
+            property_address(w, *block, key, None);
+            value(w, v);
             // No style, no validation.
             w.u32(0);
             w.u32(0);
@@ -875,6 +898,11 @@ mod tests {
                     ("x".into(), Value::Number(8.0)),
                     ("rows".into(), Value::List(vec![Value::Number(32.0)])),
                 ]),
+            },
+            Op::SetProperty {
+                block: Block::New(1),
+                key: "_look".into(),
+                value: Value::Object(vec![("frozen_rows".into(), Value::Number(1.0))]),
             },
             Op::SetValue {
                 block: Block::New(1),
