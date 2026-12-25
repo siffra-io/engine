@@ -105,7 +105,7 @@ impl Positional<'_> {
                 _ => false,
             }),
             Key::Literal(key) => match how {
-                // R171: from the index this call made, or the run's index of
+                // From the index this call made (R247), or the run's index of
                 // this column, when there is one.
                 Matching::Exact | Matching::Wildcard => match self
                     .own

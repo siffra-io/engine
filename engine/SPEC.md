@@ -1225,6 +1225,16 @@ described in [docs/](../docs).
   every run starts and ends with none, so edits, moves, inserts, deletes,
   sorts and undo never meet an old one.
 
+- **R247.** One lookup with many keys. Adds to R171. One call that
+  searches the same column or row exactly for many keys may make an index of
+  it for itself: once its searches have read as many positions as four times
+  the line's length, the call indexes the line and answers its remaining keys
+  from that. The index belongs to the call and ends with it, so nothing else
+  sees it and no edit can come between. It also serves an evaluate question,
+  which has no run. Every answer is what searching for each key alone gives.
+  A formula whose references are worked out as it runs (R209) makes none, as
+  it is rerun by what it read.
+
 - **R172.** Lookup shapes, for the bodies
   built on R170:
   - Only the key (CHOOSE: the index) may be a List or Array; a List or

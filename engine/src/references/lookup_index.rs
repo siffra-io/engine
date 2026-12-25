@@ -10,7 +10,7 @@
 //! and every run starts and ends with none, so an edit, an insert, a delete or
 //! a sort never meets an old index.
 //!
-//! One lookup given many keys can't wait for the run, so it makes an index of
+//! R247: one lookup given many keys can't wait for the run, so it makes an index of
 //! its own (`OwnIndex`), which ends with the call.
 
 use std::cell::{Cell, RefCell};

@@ -1,4 +1,4 @@
-//! One lookup with many keys: the index it makes for itself must give what
+//! R247: one lookup with many keys: the index it makes for itself must give what
 //! searching for each key by itself gives.
 
 use super::formula_lookups::value;
@@ -77,7 +77,7 @@ fn example() -> Example {
 }
 
 #[test]
-fn r171_one_lookup_with_many_keys_answers_as_one_lookup_per_key() {
+fn r247_one_lookup_with_many_keys_answers_as_one_lookup_per_key() {
     let mut e = example();
     let data = "$A$1:$A$80";
     let across = "$A$100:$CB$100";
