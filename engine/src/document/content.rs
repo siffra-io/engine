@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use crate::case::fold;
 use crate::object::Object;
 use crate::shared::Shared;
-use crate::slot::Slot;
+use crate::slot::{Input, Slot};
 use crate::value::{Literal, Value};
 
 /// Objects kept once by content (R60, R65). Ids start at 1 and are never
@@ -138,13 +138,20 @@ fn write_slot(out: &mut Vec<u8>, slot: &Slot) {
     write_id(out, slot.validation.map(|validation| validation.0));
     match slot.value() {
         Some(value) => write_value(out, value),
-        // A formula by its tree's content (R56).
-        None => {
-            out.push(b'F');
-            if let Some(formula) = slot.compiled() {
-                formula.tree().key(out);
+        // A formula by its tree's content (R56), or by its text while a
+        // file is being opened (R199).
+        None => match &slot.input {
+            Input::Text(text) => {
+                out.push(b'=');
+                write_text(out, text);
             }
-        }
+            _ => {
+                out.push(b'F');
+                if let Some(formula) = slot.compiled() {
+                    formula.tree().key(out);
+                }
+            }
+        },
     }
 }
 

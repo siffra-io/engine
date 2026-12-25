@@ -231,6 +231,30 @@ impl Styles {
     /// Stores the look's parts and the look, each once, and answers the look's
     /// style id. The document checks the parts first (`Document::add_style`).
     pub(crate) fn add(&mut self, parts: LookParts) -> StyleId {
+        let look = self.store(parts);
+        match self.look_ids.get(&look) {
+            Some(&id) => id,
+            None => self.seat(look),
+        }
+    }
+
+    /// Stores a file's look under the next style id, also when an earlier
+    /// one is the same (R199). Two looks can be told apart and still be
+    /// written alike: `#REF!` stands for every block that was deleted.
+    pub(crate) fn add_saved(&mut self, parts: LookParts) -> StyleId {
+        let look = self.store(parts);
+        self.seat(look)
+    }
+
+    fn seat(&mut self, look: Look) -> StyleId {
+        self.looks.push(Some(look));
+        let id = StyleId(self.looks.len() as u32);
+        self.look_ids.entry(look).or_insert(id);
+        id
+    }
+
+    /// Stores the look's parts, each once.
+    fn store(&mut self, parts: LookParts) -> Look {
         let LookParts {
             font,
             fill,
@@ -242,7 +266,7 @@ impl Styles {
         } = parts;
         let mut part =
             |kind: PartKind, object: Option<Object>| object.map(|object| PartId(self.parts[kind.index()].add(object)));
-        let look = Look {
+        Look {
             font: part(PartKind::Font, font),
             fill: part(PartKind::Fill, fill),
             border: part(PartKind::Border, border),
@@ -250,14 +274,7 @@ impl Styles {
             protection: part(PartKind::Protection, protection),
             number_format: number_format.map(|code| self.add_format(code)),
             based_on,
-        };
-        if let Some(&id) = self.look_ids.get(&look) {
-            return id;
         }
-        self.looks.push(Some(look));
-        let id = StyleId(self.looks.len() as u32);
-        self.look_ids.insert(look, id);
-        id
     }
 
     fn add_format(&mut self, code: String) -> FormatId {

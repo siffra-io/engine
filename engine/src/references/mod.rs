@@ -18,11 +18,12 @@ pub(crate) mod reference_reads;
 pub(crate) mod reference_view;
 pub(crate) mod shift;
 
-use crate::address::{Address, Step, column_position};
+use crate::address::{Address, Root, Step, column_position};
 use crate::case::fold;
 use crate::document::{BlockId, DATA};
 use crate::error::{EngineError, Question};
 use crate::formula::{Away, Bracket, CellRef, Coord, Extent, FormulaRef, Node, RangePart, RefStep, Target};
+use crate::formula_printer::{BROKEN, Printer, here_field, quote_field};
 use crate::limits::{GRID_COLUMNS, GRID_ROWS};
 use crate::names::{Owner, check_block_name, is_letter, is_plain};
 use crate::parse::{Compiler, INVALID};
@@ -115,7 +116,63 @@ impl Compiler<'_> {
     }
 
     /// The steps after a reference's start, up to the end of the reference.
-    pub(crate) fn steps(&mut self, target: Target, mut path: Vec<RefStep>) -> Result<Node, EngineError> {
+    ///
+    /// R199: in a text a file holds, steps that don't fit what is there now
+    /// are kept as written, as they are when a name is taken after its
+    /// formula was typed (gate 5): the formula opens and shows its error.
+    pub(crate) fn steps(&mut self, target: Target, path: Vec<RefStep>) -> Result<Node, EngineError> {
+        if !self.saved {
+            return self.steps_now(target, path);
+        }
+        let start = self.at;
+        if let Ok(read) = self.steps_now(target.clone(), path.clone()) {
+            return Ok(read);
+        }
+        self.at = start;
+        self.as_written = true;
+        let read = self.steps_now(target.clone(), path);
+        self.as_written = false;
+        let read = read?;
+        // Kept under the block's or the Name's id, some would be written
+        // `#REF!` from now on. They wait for the name instead, as a look's
+        // do, so the text stays.
+        let Some(name) = self.lost(&target, &read) else {
+            return Ok(read);
+        };
+        self.at = start;
+        self.doc.note_unresolved(fold(&name));
+        self.steps_now(Target::Unresolved(name), Vec::new())
+    }
+
+    /// The name of the block or Name a reference starts at, when the
+    /// reference would be written `#REF!`.
+    fn lost(&self, target: &Target, read: &Node) -> Option<Text> {
+        let name = match target {
+            Target::Block(id) => self.doc.block_name(*id)?,
+            Target::Name(id) => &self.doc.named_item(*id)?.name,
+            _ => return None,
+        };
+        let Node::Reference(reference) = read else { return None };
+        let printer = Printer {
+            doc: self.doc,
+            functions: self.functions,
+            origin: self.origin,
+            own: self.own.map(Root::Block),
+            spans: None,
+            unnamed_broken: true,
+        };
+        (printer.reference(reference).ok()? == BROKEN).then(|| Text::from(name))
+    }
+
+    /// A reference that starts at a cell of the formula's own block.
+    pub(crate) fn own_grid(&mut self, token: GridToken) -> Result<Node, EngineError> {
+        match token {
+            GridToken::Cell(cell) => self.steps(Target::Own, vec![RefStep::Cell(cell)]),
+            area => self.steps_after_grid(Target::Own, Vec::new(), area),
+        }
+    }
+
+    fn steps_now(&mut self, target: Target, mut path: Vec<RefStep>) -> Result<Node, EngineError> {
         loop {
             match self.peek() {
                 Some('.') if self.peek_second().is_some_and(|c| is_letter(c) || c == '_') => {
@@ -124,10 +181,10 @@ impl Compiler<'_> {
                     if !is_plain(&key) {
                         return Err(EngineError::InvalidReference);
                     }
-                    if !matches!(
-                        self.seen(&target, &path, None)?,
-                        Seen::Object | Seen::Missing(_) | Seen::Nothing | Seen::Unknown
-                    ) {
+                    let seen = self.seen(&target, &path, None)?;
+                    if !self.as_written
+                        && !matches!(seen, Seen::Object | Seen::Missing(_) | Seen::Nothing | Seen::Unknown)
+                    {
                         return Err(EngineError::InvalidReference);
                     }
                     path.push(RefStep::Key(self.doc.keys.intern(&key)));
@@ -135,10 +192,10 @@ impl Compiler<'_> {
                 Some('!') => {
                     self.at += 1;
                     self.data_first(&target, &mut path);
-                    if !matches!(
-                        self.seen(&target, &path, None)?,
-                        Seen::Grid | Seen::Missing(_) | Seen::Nothing | Seen::Unknown
-                    ) {
+                    let seen = self.seen(&target, &path, None)?;
+                    if !self.as_written
+                        && !matches!(seen, Seen::Grid | Seen::Missing(_) | Seen::Nothing | Seen::Unknown)
+                    {
                         return Err(EngineError::InvalidReference);
                     }
                     let token = self.grid_token(&target)?.ok_or(INVALID)?;
@@ -155,7 +212,7 @@ impl Compiler<'_> {
         }
     }
 
-    pub(crate) fn steps_after_grid(
+    fn steps_after_grid(
         &mut self,
         target: Target,
         mut path: Vec<RefStep>,
@@ -164,7 +221,7 @@ impl Compiler<'_> {
         match token {
             GridToken::Cell(cell) => {
                 path.push(RefStep::Cell(cell));
-                self.steps(target, path)
+                self.steps_now(target, path)
             }
             GridToken::Area(rows, columns) => self.finish(target, path, Some(RangePart::Cells { rows, columns })),
         }
@@ -204,10 +261,11 @@ impl Compiler<'_> {
         path: &mut Vec<RefStep>,
     ) -> Result<Option<RangePart>, EngineError> {
         // R153: `Tasks[@Start]`, the same row's cell.
-        if self.peek_second() == Some('@') {
-            let name = self.here_name()?;
+        if self.peek_second() == Some('@') && !self.saved_column(target, path)? {
+            let name = self.here_name(target, path)?;
             let seen = match target {
                 Target::Unresolved(_) => Seen::Unknown,
+                _ if self.as_written => Seen::Unknown,
                 _ => self.seen(target, path, Some(&name))?,
             };
             path.push(match seen {
@@ -229,7 +287,13 @@ impl Compiler<'_> {
             Target::Unresolved(_) => Seen::Unknown,
             _ => self.seen(target, path, field)?,
         };
-        if matches!(seen, Seen::Unknown | Seen::Nothing) {
+        if self.as_written
+            && let Inner::Position(position, _) = first
+            && !matches!(seen, Seen::Table(_) | Seen::Missing(_) | Seen::Nothing | Seen::Unknown)
+        {
+            return self.position_as_written(position, path);
+        }
+        if self.as_written || matches!(seen, Seen::Unknown | Seen::Nothing) {
             path.push(match first {
                 Inner::Field(name) => RefStep::FieldName(Text::from(name.as_str())),
                 Inner::Position(position, _) => RefStep::Position(position),
@@ -273,9 +337,17 @@ impl Compiler<'_> {
                     (Inner::Pieces(tokens, _), None) => {
                         self.pieces(target, path, tokens)?.ok_or(EngineError::MissingField)?
                     }
-                    (Inner::Field(text) | Inner::Position(_, text), None) => self
-                        .pieces(target, path, &[Token::Plain(text.clone())])?
-                        .ok_or(EngineError::MissingField)?,
+                    (Inner::Field(text) | Inner::Position(_, text), None) => {
+                        match self.pieces(target, path, &[Token::Plain(text.clone())])? {
+                            Some(pieces) => pieces,
+                            // R199: a rename can put a comma in an end of a
+                            // range a file holds.
+                            None if self.saved => {
+                                vec![self.cut(target, path, text, false)?.ok_or(EngineError::MissingField)?]
+                            }
+                            None => return Err(EngineError::MissingField),
+                        }
+                    }
                 };
                 let one = match pieces[..] {
                     [(field, last)] if field == last => Some(field),
@@ -306,6 +378,27 @@ impl Compiler<'_> {
             }
         }
         Ok(None)
+    }
+
+    /// R199: a position a file holds that doesn't fit the value there now:
+    /// the item or items it was of the List or Array that was there. Kept
+    /// so, its text stays as it is.
+    fn position_as_written(
+        &mut self,
+        position: Bracket,
+        path: &mut Vec<RefStep>,
+    ) -> Result<Option<RangePart>, EngineError> {
+        Ok(match position {
+            Bracket::One(item) => {
+                path.push(RefStep::Item(item));
+                None
+            }
+            Bracket::Span(a, b) if self.peek() != Some('[') => Some(RangePart::Items(a, b)),
+            rows => match self.bracket()? {
+                Inner::Position(columns, _) => Some(RangePart::Elements(rows, columns)),
+                Inner::Field(_) | Inner::Pieces(..) => return Err(EngineError::InvalidReference),
+            },
+        })
     }
 
     /// R235, R236: a bracket's text that isn't one field of the Table, as
@@ -454,7 +547,7 @@ impl Compiler<'_> {
 
     /// The field a `[@Name]` names.
     fn here_field(&mut self) -> Result<HereField, EngineError> {
-        let name = self.here_name()?;
+        let name = self.here_name(&Target::Own, &[])?;
         if self.any_block {
             return Ok(HereField::Name(Text::from(name.as_str())));
         }
@@ -464,6 +557,8 @@ impl Compiler<'_> {
         }
         match self.seen(&Target::Own, &[], Some(&name))? {
             Seen::Table(Some(field)) => Ok(HereField::Id(field)),
+            // R199: a file's formula opens whatever is there now.
+            _ if self.saved => Ok(HereField::Name(Text::from(name.as_str()))),
             Seen::Table(None) => Err(EngineError::MissingField),
             _ => Err(EngineError::OutsideTable),
         }
@@ -509,8 +604,31 @@ impl Compiler<'_> {
         }))
     }
 
-    /// `[@Name]` or Excel's `[@[Name]]`: the name, as typed (R143).
-    fn here_name(&mut self) -> Result<String, EngineError> {
+    /// R199: whether a file's `[@x]` is the whole field `@x`, which is
+    /// written so (R144), and not the same row of a field `x`.
+    fn saved_column(&mut self, target: &Target, path: &[RefStep]) -> Result<bool, EngineError> {
+        let rest = self.rest();
+        let whole = self.saved_field(target, path, |name| {
+            name.starts_with('@') && rest.starts_with(&format!("[{}]", quote_field(name)))
+        })?;
+        Ok(match whole {
+            Some(name) => !matches!(self.seen(target, path, Some(&name[1..]))?, Seen::Table(Some(_))),
+            None => false,
+        })
+    }
+
+    /// `[@Name]` or Excel's `[@[Name]]`: the name, as typed (R143). In a
+    /// file it may hold a `]`, when a field was renamed to one (R199).
+    fn here_name(&mut self, target: &Target, path: &[RefStep]) -> Result<String, EngineError> {
+        let rest = self.rest();
+        let written = |name: &str| format!("[@{}]", here_field(name));
+        let marked = self.saved_field(target, path, |name| {
+            name.contains(']') && rest.starts_with(&written(name))
+        })?;
+        if let Some(name) = marked {
+            self.at += written(&name).len();
+            return Ok(name);
+        }
         self.expect('[')?;
         self.expect('@')?;
         let inner = self.peek() == Some('[');
@@ -776,17 +894,25 @@ impl Compiler<'_> {
     /// What the reference reaches so far (R41). `field` asks a Table for a
     /// field's id.
     pub(crate) fn seen(&mut self, target: &Target, path: &[RefStep], field: Option<&str>) -> Result<Seen, EngineError> {
+        Ok(match self.so_far(target, path)? {
+            Ok(address) => self.seen_at(&address, field),
+            Err(seen) => seen,
+        })
+    }
+
+    /// The address of what the reference reaches so far, or why it has none.
+    fn so_far(&mut self, target: &Target, path: &[RefStep]) -> Result<Result<Address, Seen>, EngineError> {
         let mut address = match target {
             Target::Block(id) => Address::block(*id),
             Target::Name(id) => Address::name(*id),
             // Checked against whichever cell: its block isn't known.
-            Target::Own | Target::This if self.any_block => return Ok(Seen::Unknown),
+            Target::Own | Target::This if self.any_block => return Ok(Err(Seen::Unknown)),
             Target::This => Address::block(self.own()?),
             Target::Own => {
                 let data = self.doc.keys.intern(DATA);
                 Address::block(self.own()?).then(Step::Key(data))
             }
-            Target::Unresolved(_) => return Ok(Seen::Unknown),
+            Target::Unresolved(_) => return Ok(Err(Seen::Unknown)),
         };
         for step in path {
             address.path.push(match *step {
@@ -799,7 +925,7 @@ impl Compiler<'_> {
                     let column = cell.column.resolve(self.origin.1, GRID_COLUMNS);
                     match (row, column) {
                         (Some(row), Some(column)) => Step::Cell(row, column),
-                        _ => return Ok(Seen::Missing(EngineError::OutOfRange)),
+                        _ => return Ok(Err(Seen::Missing(EngineError::OutOfRange))),
                     }
                 }
                 RefStep::Position(_)
@@ -808,11 +934,15 @@ impl Compiler<'_> {
                 | RefStep::HereName(_)
                 | RefStep::Neighbour(..)
                 | RefStep::NeighbourName(..) => {
-                    return Ok(Seen::Unknown);
+                    return Ok(Err(Seen::Unknown));
                 }
             });
         }
-        Ok(match self.doc.reach(&address) {
+        Ok(Ok(address))
+    }
+
+    fn seen_at(&self, address: &Address, field: Option<&str>) -> Seen {
+        match self.doc.reach(address) {
             Ok(Reached::Block(_)) => Seen::Object,
             // A blank cell holds nothing yet (R50).
             Ok(Reached::Blank) => Seen::Nothing,
@@ -828,7 +958,35 @@ impl Compiler<'_> {
             },
             Err(EngineError::MissingProperty) => Seen::Nothing,
             Err(error) => Seen::Missing(error),
-        })
+        }
+    }
+
+    /// R199: the field of the Table a file's reference reaches whose name
+    /// `reads` finds next in the text; the longest, when there are more. A
+    /// rename can give a field a name that can't be typed there.
+    fn saved_field(
+        &mut self,
+        target: &Target,
+        path: &[RefStep],
+        reads: impl Fn(&str) -> bool,
+    ) -> Result<Option<String>, EngineError> {
+        if !self.saved {
+            return Ok(None);
+        }
+        let Ok(address) = self.so_far(target, path)? else {
+            return Ok(None);
+        };
+        let Ok(Reached::Slot(slot)) = self.doc.reach(&address) else {
+            return Ok(None);
+        };
+        let Some(Value::Table(table)) = slot.value() else {
+            return Ok(None);
+        };
+        let names = table.fields().iter().map(|field| &*field.name);
+        Ok(names
+            .filter(|name| reads(name))
+            .max_by_key(|name| name.len())
+            .map(str::to_string))
     }
 }
 

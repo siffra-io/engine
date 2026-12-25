@@ -103,7 +103,8 @@ impl Document {
 
     /// `compile` for a text a file holds: a formula an older engine took,
     /// and this one refuses, still opens (R199). A `[@Field]` in a property
-    /// reads `#REF!`, as it did.
+    /// reads `#REF!`, as it did. So does one whose steps no longer fit what
+    /// they read, and one a rename made longer than can be typed.
     pub(crate) fn compile_saved(
         &mut self,
         text: &str,
@@ -120,7 +121,7 @@ impl Document {
         functions: &Functions,
         saved: bool,
     ) -> Result<Formula, EngineError> {
-        if text.chars().count() > MAX_FORMULA_CHARS {
+        if !saved && text.chars().count() > MAX_FORMULA_CHARS {
             return Err(EngineError::OutOfRange);
         }
         let own = match at.root {
@@ -139,6 +140,7 @@ impl Document {
             any_block: false,
             outside_table,
             saved,
+            as_written: false,
             depth: 0,
             locals: Vec::new(),
         }
@@ -156,7 +158,7 @@ impl Document {
         functions: &Functions,
         saved: bool,
     ) -> Result<Formula, EngineError> {
-        if text.chars().count() > MAX_FORMULA_CHARS {
+        if !saved && text.chars().count() > MAX_FORMULA_CHARS {
             return Err(EngineError::OutOfRange);
         }
         let node = Compiler {
@@ -169,6 +171,7 @@ impl Document {
             any_block: true,
             outside_table: false,
             saved,
+            as_written: false,
             depth: 0,
             locals: Vec::new(),
         }
@@ -481,6 +484,7 @@ impl Document {
             any_block: false,
             outside_table: false,
             saved: false,
+            as_written: false,
             depth: 0,
             locals: Vec::new(),
         }
