@@ -31,6 +31,7 @@ pub fn dress(
     report: &mut Report,
 ) {
     looks(session, book, cut, blocks, report);
+    freeze(session, book, cut, blocks, report);
     for (index, sheet) in book.sheets.iter().enumerate() {
         // Lines with a size of their own, within the filled area.
         let sizes = Sizes::of(&sheet.parts);
@@ -71,6 +72,76 @@ pub fn dress(
         }
         validations(session, book, cut, blocks, grid_names, index, report);
         comments(session, cut, blocks, index, sheet, saved, report);
+    }
+}
+
+/// How many of a Grid's first lines are frozen, when the sheet's first
+/// `frozen` ones are and the Grid covers `lines`. None when it ends with the
+/// frozen part or before it, so nothing of it would scroll.
+fn frozen_in(frozen: u32, lines: (u32, u32)) -> u32 {
+    if lines.1 >= frozen {
+        frozen.saturating_sub(lines.0)
+    } else {
+        0
+    }
+}
+
+/// Excel freezes a sheet's first lines. A Grid that starts in them and goes
+/// on past them keeps its own part of them in view: the counts the app reads
+/// in the block's hidden `_look`. This writes the whole `_look`: anything else
+/// the import ever puts there must be merged with it.
+fn freeze(session: &mut Session, book: &Book, cut: &Cut, blocks: &[u64], report: &mut Report) {
+    let mut ops = Vec::new();
+    // Whether a sheet's frozen rows and columns reached a Grid.
+    let mut reached = vec![(false, false); book.sheets.len()];
+    for (planned, &id) in cut.blocks.iter().zip(blocks) {
+        let (rows, columns) = book.sheets[planned.sheet].parts.frozen;
+        let rows = frozen_in(rows, planned.area.rows);
+        let columns = frozen_in(columns, planned.area.columns);
+        let look: Vec<(String, Value)> = [("frozen_rows", rows), ("frozen_columns", columns)]
+            .into_iter()
+            .filter(|&(_, count)| count > 0)
+            .map(|(key, count)| (key.to_string(), Value::Number(f64::from(count))))
+            .collect();
+        if look.is_empty() {
+            continue;
+        }
+        report.looks.frozen.0 += usize::from(rows > 0);
+        report.looks.frozen.1 += usize::from(columns > 0);
+        reached[planned.sheet].0 |= rows > 0;
+        reached[planned.sheet].1 |= columns > 0;
+        ops.push(Op::SetProperty {
+            block: Block::Id(id),
+            key: "_look".into(),
+            value: Value::Object(look),
+        });
+    }
+    for (sheet, reached) in book.sheets.iter().zip(reached) {
+        let frozen = sheet.parts.frozen;
+        if sheet.cells.is_empty() {
+            continue;
+        }
+        for (lines, there, reason) in [
+            (
+                frozen.0,
+                reached.0,
+                "frozen rows (no block goes on below them)",
+            ),
+            (
+                frozen.1,
+                reached.1,
+                "frozen columns (no block goes on past them)",
+            ),
+        ] {
+            if lines > 0 && !there {
+                report.looks.left.add(reason, sheet.name.clone());
+            }
+        }
+    }
+    for (_, why) in session.apply_each(&ops) {
+        report
+            .refused
+            .add(why.name(), "a Grid's frozen lines".into());
     }
 }
 

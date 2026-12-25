@@ -88,6 +88,8 @@ pub struct Looks {
     pub outside: usize,
     /// Columns and rows with a size of their own.
     pub sized: (usize, usize),
+    /// Grids that got frozen rows, and those that got frozen columns.
+    pub frozen: (usize, usize),
     /// Validated cells in a block, and those that got the rule.
     pub validated: (usize, usize),
     /// Comments, and those brought across.
@@ -268,6 +270,11 @@ impl Report {
             "Sizes: {} columns and {} rows with their own size. Validation: {} of {} cells. Comments: {} of {}.",
             l.sized.0, l.sized.1, l.validated.1, l.validated.0, l.comments.1, l.comments.0
         );
+        let _ = writeln!(
+            out,
+            "Frozen: rows in {} Grids, columns in {}.",
+            l.frozen.0, l.frozen.1
+        );
         l.near
             .text(&mut out, "Looks that came close (styled cells)");
         l.left.text(&mut out, "Looks left out");
@@ -284,7 +291,7 @@ impl Report {
                 "\"references\":{},\"cross_block\":{},\"names\":{},\"rewritten\":{},\"left_out\":{},",
                 "\"refused\":{},\"differs\":{},\"not_imported\":{},\"grid_bytes\":{},",
                 "\"looks\":{{\"styled\":{},\"exact\":{},\"close\":{},\"partly\":{},\"outside\":{},",
-                "\"sized_columns\":{},\"sized_rows\":{},\"validated\":{},\"validated_across\":{},",
+                "\"sized_columns\":{},\"sized_rows\":{},\"frozen_rows\":{},\"frozen_columns\":{},\"validated\":{},\"validated_across\":{},",
                 "\"comments\":{},\"comments_across\":{},\"near\":{},\"left\":{}}},",
                 "\"ms\":{{\"total\":{:.1},\"read\":{:.1},\"cut\":{:.1},\"values\":{:.1},",
                 "\"formulas\":{:.1},\"compare\":{:.1},\"save\":{:.1}}}}}"
@@ -314,6 +321,8 @@ impl Report {
             self.looks.outside,
             self.looks.sized.0,
             self.looks.sized.1,
+            self.looks.frozen.0,
+            self.looks.frozen.1,
             self.looks.validated.0,
             self.looks.validated.1,
             self.looks.comments.0,
