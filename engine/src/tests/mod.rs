@@ -289,6 +289,7 @@ mod reference_review;
 mod formula_total_filters;
 mod formula_total_values;
 mod formula_totals;
+mod reference_sizes;
 mod reference_sources;
 mod reference_values;
 mod text_format;
