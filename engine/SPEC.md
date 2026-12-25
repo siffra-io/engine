@@ -509,6 +509,13 @@ described in [docs/](../docs).
   works while its body is the stub. Each stub is replaced when its function
   is written.
 
+- **R245.** Left-out functions show an error. Adds to R59a and R165.
+  AVERAGEA, MAXA, MINA, STDEVA, STDEVPA, VARA and VARPA, which R165
+  excludes, have no shape: a call shows `#NAME?` with the reason
+  `unknown_name`, like every other name Grid doesn't have, never its first
+  argument. The formula is kept as its text. A file that calls one opens as
+  before and shows the error, and so does a workbook imported from Excel.
+
 - **R148.** Arguments a function only inspects. A
   function can take an argument as `inspect`: it is handed where the
   argument points, never its value. ISREF and ISFORMULA take one. A

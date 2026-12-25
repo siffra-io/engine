@@ -334,9 +334,6 @@ pub(crate) const SHAPES: &[(&str, usize, Option<usize>, &str)] = &[
     ("COUNTA", 1, None, "R"),
     ("PRODUCT", 1, None, "R"),
     ("SUMSQ", 1, None, "R"),
-    ("AVERAGEA", 1, None, ""),
-    ("MINA", 1, None, ""),
-    ("MAXA", 1, None, ""),
     ("AVEDEV", 1, None, "R"),
     ("DEVSQ", 1, None, "R"),
     ("GEOMEAN", 1, None, "R"),
@@ -349,12 +346,8 @@ pub(crate) const SHAPES: &[(&str, usize, Option<usize>, &str)] = &[
     ("SKEW.P", 1, None, "R"),
     ("STDEV.P", 1, None, "R"),
     ("STDEV.S", 1, None, "R"),
-    ("STDEVA", 1, None, ""),
-    ("STDEVPA", 1, None, ""),
     ("VAR.P", 1, None, "R"),
     ("VAR.S", 1, None, "R"),
-    ("VARA", 1, None, ""),
-    ("VARPA", 1, None, ""),
     ("PERMUT", 2, Some(2), ""),
     ("PERMUTATIONA", 2, Some(2), ""),
     ("LARGE", 2, Some(2), "RV"),
@@ -543,7 +536,7 @@ pub(crate) fn param(letter: char) -> Param {
 }
 
 /// R59a: the app's function table, with implemented bodies replacing stubs.
-/// A name not in it stays `#NAME?` (R55).
+/// A name not in it stays `#NAME?` (R55), the seven R245 leaves out too.
 pub(crate) fn shaped() -> Functions {
     let mut functions = Functions::new();
     for &(name, min, max, params) in SHAPES {

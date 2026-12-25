@@ -91,6 +91,7 @@ mod grids;
 mod inspect;
 mod inspect_regressions;
 mod join_dates;
+mod left_out_functions;
 mod line_sizes;
 mod line_style_answer;
 mod line_validations;
