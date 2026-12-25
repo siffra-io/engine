@@ -190,3 +190,32 @@ fn looks_sizes_validation_and_comments_come_across() {
         assert!(dump.contains(word), "{word} in\n{dump}");
     }
 }
+
+#[test]
+fn a_function_grid_leaves_out_shows_name_and_keeps_its_formula() {
+    let bytes = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/left_out.xlsx"
+    ))
+    .expect("fixture");
+    let imported = grid_importer::import(&bytes, "left_out.xlsx", clock, None).expect("imports");
+    let report = imported.report;
+    let text = report.text();
+    // R245: every formula comes across, and none looks like an answer.
+    assert_eq!((report.converted, report.same), (7, 0), "{text}");
+    assert_eq!(
+        report.differs.count("function Grid doesn't have"),
+        7,
+        "{text}"
+    );
+    assert_eq!(report.refused.total(), 0, "{text}");
+    let dump = siffra_engine::dump(&imported.grid).expect("dumps");
+    for name in [
+        "AVERAGEA", "MAXA", "MINA", "STDEVA", "STDEVPA", "VARA", "VARPA",
+    ] {
+        assert!(
+            dump.contains(&format!("{name}($A$1:$A$3)")),
+            "{name} in\n{dump}"
+        );
+    }
+}

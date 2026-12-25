@@ -2,14 +2,28 @@
 //! body returns its first argument as it is.
 
 use super::recalc::Sheet;
+use crate::functions::Definition;
 use crate::kinds::ErrorKind;
-use crate::shapes::{SHAPES, SPILL, shaped};
+use crate::shapes::{SHAPES, SPILL, shaped, stub};
 use crate::*;
 
 /// `Sheet` with the shaped function table instead of the made-up one.
 fn sheet() -> Sheet {
     let mut s = Sheet::new();
     s.functions = shaped();
+    s
+}
+
+/// A function that isn't written yet: a shape with the stub body.
+fn with_a_stub() -> Sheet {
+    let mut s = sheet();
+    let definition = Definition {
+        min: 1,
+        max: None,
+        body: Some(stub),
+        ..Definition::default()
+    };
+    s.functions.define("TESTSTUB", definition).unwrap();
     s
 }
 
@@ -21,8 +35,9 @@ fn compiles(s: &mut Sheet, text: &str) -> Result<Formula, EngineError> {
 #[test]
 fn r59a_every_app_function_has_a_shape() {
     let functions = shaped();
-    // 484 copied from the app's list, and SPILL.
-    assert_eq!(SHAPES.len(), 484);
+    // 484 copied from the app's list, without the seven R245 leaves out,
+    // and SPILL.
+    assert_eq!(SHAPES.len(), 477);
     for &(name, min, max, _) in SHAPES {
         let id = functions.id(name).unwrap_or_else(|| panic!("{name} didn't register"));
         let entry = functions.entry(id).unwrap();
@@ -82,13 +97,13 @@ fn r59a_shapes_mark_lazy_and_reference_arguments() {
 
 #[test]
 fn r59a_the_stub_returns_its_first_argument_as_it_is() {
-    let mut s = sheet();
+    let mut s = with_a_stub();
     s.put("A1", "4");
-    s.put("B1", "=MAXA(5,6)");
-    s.put("B2", "=MAXA(2.567,1)");
-    s.put("B4", "=MAXA(1,0)");
-    s.put("B5", "=maxa(A1,0)+1");
-    s.put("B6", "=MAXA(\"text\",0)");
+    s.put("B1", "=TESTSTUB(5,6)");
+    s.put("B2", "=TESTSTUB(2.567,1)");
+    s.put("B4", "=TESTSTUB(1,0)");
+    s.put("B5", "=teststub(A1,0)+1");
+    s.put("B6", "=TESTSTUB(\"text\",0)");
     s.recalc();
     assert_eq!(s.number("B1"), 5.0);
     assert_eq!(s.number("B2"), 2.567);
@@ -99,12 +114,12 @@ fn r59a_the_stub_returns_its_first_argument_as_it_is() {
 
 #[test]
 fn r59a_a_range_argument_gives_its_value() {
-    let mut s = sheet();
+    let mut s = with_a_stub();
     s.put("A1", "1");
     s.put("A2", "2");
     s.put("A3", "3");
-    s.put("B1", "=MAXA(A1:A3,0)");
-    s.put("B2", "=MINA(A1:A2)");
+    s.put("B1", "=TESTSTUB(A1:A3,0)");
+    s.put("B2", "=TESTSTUB(A1:A2)");
     s.recalc();
     for at in ["B1", "B2"] {
         assert!(
@@ -117,8 +132,8 @@ fn r59a_a_range_argument_gives_its_value() {
 
 #[test]
 fn r59a_an_omitted_first_argument_of_a_stub_returns_empty() {
-    let mut s = sheet();
-    s.put("B1", "=MAXA(,2)");
+    let mut s = with_a_stub();
+    s.put("B1", "=TESTSTUB(,2)");
     s.recalc();
     assert!(s.value("B1").is_empty());
 }
