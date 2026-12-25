@@ -3,11 +3,14 @@
 //! `copy_cells` reads it and the filled cells are written as it writes
 //! them (R149), so a fill works in a Grid, a Table, a List or an Array.
 
-use crate::copy::Copied;
-use crate::document::{BlockId, Document};
+use std::collections::BTreeMap;
+
+use crate::copy::{Copied, DataKind, inside_grid};
+use crate::document::{BlockId, DATA, Document};
 use crate::error::EngineError;
 use crate::fill_series::{FillMode, Series};
 use crate::slot::Slot;
+use crate::value::Value;
 
 /// Where a fill goes from its source (R204).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,14 +59,24 @@ impl Document {
         } else {
             first.1.checked_add(1).ok_or(EngineError::OutOfRange)?
         };
-        let mut held: Vec<Option<Slot>> = vec![None; (length * lines) as usize];
+        // Before any cell is written out: a count can ask for more rows than
+        // there is memory for.
+        let count = self.fill_count(
+            block,
+            if down { (start, columns.0) } else { (rows.0, start) },
+            count,
+            lines,
+            down,
+        )?;
+        // Only the lines that hold something: a blank one goes on blank.
+        let mut held: BTreeMap<u32, Vec<Option<Slot>>> = BTreeMap::new();
         for ((row, column), slot) in source.cells {
             let (along, across) = if down { (row, column) } else { (column, row) };
-            held[(across * length + along) as usize] = Some(slot);
+            held.entry(across).or_insert_with(|| vec![None; length as usize])[along as usize] = Some(slot);
         }
         let mut cells = Vec::new();
-        for (across, line) in held.chunks(length as usize).enumerate() {
-            let series = Series::new(line.to_vec(), mode);
+        for (across, line) in held {
+            let series = Series::new(line, mode);
             for step in 0..count {
                 // The source's first cell is 0: after it from `length` on,
                 // before it from -1 down.
@@ -73,7 +86,6 @@ impl Document {
                     i64::from(length) + i64::from(step)
                 };
                 if let Some(slot) = series.at(position) {
-                    let across = across as u32;
                     cells.push((if down { (step, across) } else { (across, step) }, slot));
                 }
             }
@@ -86,5 +98,47 @@ impl Document {
         };
         let at = if down { (start, columns.0) } else { (rows.0, start) };
         self.paste(block, at, &filled)
+    }
+
+    /// How many lines a fill writes from its top left target cell, or
+    /// `out_of_range` for one that doesn't fit (R246): past a Grid's edge, sideways
+    /// in a List, or past a Grid's last row in a Table or a List, which have
+    /// no last row of their own. An Array takes what fits (R149).
+    fn fill_count(
+        &self,
+        block: BlockId,
+        at: (u32, u32),
+        count: u32,
+        lines: u32,
+        down: bool,
+    ) -> Result<u32, EngineError> {
+        let kind = self.body(block)?;
+        if kind == DataKind::Array {
+            let data = self
+                .block(block)
+                .and_then(|block| block.get(DATA))
+                .and_then(Slot::value);
+            let Some(Value::Array(array)) = data else {
+                return Err(EngineError::InvalidReference);
+            };
+            let room = if down {
+                (array.rows() as u32).checked_sub(at.0)
+            } else {
+                (array.columns() as u32).checked_sub(at.1)
+            };
+            return match room {
+                None | Some(0) => Err(EngineError::OutOfRange),
+                Some(room) => Ok(count.min(room)),
+            };
+        }
+        let span = if down {
+            (count - 1, lines - 1)
+        } else {
+            (lines - 1, count - 1)
+        };
+        if !inside_grid(at.0, at.1, span) || (kind == DataKind::List && !down) {
+            return Err(EngineError::OutOfRange);
+        }
+        Ok(count)
     }
 }
