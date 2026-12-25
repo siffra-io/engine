@@ -1,13 +1,15 @@
 //! R112: the resolve question: what reference text, or a stored reference,
 //! points at now.
 
+use std::borrow::Cow;
+
 use crate::address::{Address, Root, Step};
 use crate::document::Document;
 use crate::formula::{FormulaRef, Node, RangePart, Target};
 use crate::functions::Functions;
 use crate::graph::Rect;
 use crate::kinds::ErrorKind;
-use crate::read::{Context, Place};
+use crate::read::{Context, Here, Place};
 use crate::value::Value;
 use crate::wire::answer::{Located, Resolved};
 use crate::wire::codes::resolve;
@@ -108,8 +110,8 @@ impl Document {
                         if self.reach(&address).is_err() {
                             return MISSING;
                         }
-                        let value = self.result(&address).map_or(Value::Empty, |c| c.value);
-                        let points_at = match (step, &value) {
+                        let value = self.glance(&address).unwrap_or(Cow::Owned(Value::Empty));
+                        let points_at = match (step, &*value) {
                             (Step::Cell(..), _) => resolve::GRID_REGION,
                             (Step::Field(..), _) => resolve::TABLE_FIELD,
                             (Step::Item(_), _) => resolve::LIST_ITEMS,
@@ -126,6 +128,18 @@ impl Document {
                     }
                 }
             }
+        }
+    }
+
+    /// The value at an address, read for its kind and size only. A container
+    /// comes as it is stored, its formulas not swapped for their results:
+    /// copying a whole Table to count its rows made every reference to a field
+    /// as slow as the Table is long. A Grid is the exception, as a formula
+    /// whose result is Empty doesn't count towards how far it reaches.
+    fn glance(&self, at: &Address) -> Option<Cow<'_, Value>> {
+        match self.walk(at) {
+            Ok(Here::Value(value)) if !matches!(value, Value::Grid(_)) => Some(Cow::Borrowed(value)),
+            _ => self.result(at).ok().map(|computed| Cow::Owned(computed.value)),
         }
     }
 
@@ -150,7 +164,7 @@ impl Document {
                     Some(rows) => (rows, lines(rows)),
                     // A whole field: its rows now, none in an empty table.
                     None => {
-                        let count = size_of(&self.result(&container).ok()?.value).0;
+                        let count = size_of(&*self.glance(&container)?).0;
                         ((0, count.saturating_sub(1)), count)
                     }
                 };
@@ -168,7 +182,7 @@ impl Document {
                 let ((first, last), count) = match rows {
                     Some(rows) => (rows, lines(rows)),
                     None => {
-                        let count = size_of(&self.result(&container).ok()?.value).0;
+                        let count = size_of(&*self.glance(&container)?).0;
                         ((0, count.saturating_sub(1)), count)
                     }
                 };
@@ -183,7 +197,7 @@ impl Document {
             // each piece's two end fields as the Table has them now, the
             // leftmost first; as wide as the fields the pieces cover.
             RangePart::List(ref listed, rows) => {
-                let Ok(crate::read::Here::Value(Value::Table(table))) = self.walk(&container) else {
+                let Ok(Here::Value(Value::Table(table))) = self.walk(&container) else {
                     return None;
                 };
                 let mut width = 0;
