@@ -312,7 +312,7 @@ fn run_one(seed: u64, transactions: u64, found: &mut Found) {
     let functions = functions();
     let mut random = Random(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
     let (mut doc, world): (Document, World) = start(&mut random);
-    let mut last;
+    let mut last = String::new();
     let mut records = Vec::new();
     for _ in 0..transactions {
         let operations: Vec<Operation> = (0..random.below(3) + 1)
@@ -329,9 +329,10 @@ fn run_one(seed: u64, transactions: u64, found: &mut Found) {
         if random.chance(8)
             && let Some(record) = records.pop()
         {
-            // `undo_fuzz` checks undo itself, and a Name whose own formula
-            // reads it isn't undone yet.
-            if doc.undo(&record, &functions).is_err() {
+            if let Err(error) = doc.undo(&record, &functions) {
+                found
+                    .mismatches
+                    .push(format!("seed {seed}: undo refused with {error:?} after {last}"));
                 return;
             }
             last = "undone".into();
@@ -376,7 +377,7 @@ fn run_one(seed: u64, transactions: u64, found: &mut Found) {
         if again != saved {
             let texts = |file: &[u8]| crate::file::dump(file).unwrap_or_default();
             // A turned range is written the other way round (`unhealed`).
-            if texts(&saved).contains("$A$2:C1") {
+            if TURNED.iter().any(|(copied, _)| texts(&saved).contains(copied)) {
                 return;
             }
             found.mismatches.push(format!(
@@ -388,6 +389,16 @@ fn run_one(seed: u64, transactions: u64, found: &mut Found) {
     }
 }
 
+/// A copy can turn `$A$2:C3` over to `$A$2:C1`, which reads as the same
+/// cells written `$A1:C$2`: as copied, and as read, in each column a copy
+/// reaches.
+const TURNED: &[(&str, &str)] = &[
+    ("$A$2:A1", "$A1:A$2"),
+    ("$A$2:B1", "$A1:B$2"),
+    ("$A$2:C1", "$A1:C$2"),
+    ("$A$2:D1", "$A1:D$2"),
+];
+
 /// Both texts, without the results where the first has none.
 fn unhealed(before: &str, after: &str) -> (String, String) {
     if before.lines().count() != after.lines().count() {
@@ -397,9 +408,9 @@ fn unhealed(before: &str, after: &str) -> (String, String) {
         .lines()
         .zip(after.lines())
         .map(|(b, a)| {
-            // A copy can turn `$A$2:C3` over to `$A$2:C1`, which reads as
-            // the same cells written `$A1:C$2`.
-            let turned = b.contains("$A$2:C1") && a.contains("$A1:C$2");
+            let turned = TURNED
+                .iter()
+                .any(|(copied, read)| b.contains(copied) && a.contains(read));
             if turned || (b.ends_with(' ') && a.starts_with(b)) {
                 b
             } else {
