@@ -88,7 +88,8 @@ fn frozen_in(frozen: u32, lines: (u32, u32)) -> u32 {
 
 /// Excel freezes a sheet's first lines. A Grid that starts in them and goes
 /// on past them keeps its own part of them in view: the counts the app reads
-/// in the block's hidden `_look`.
+/// in the block's hidden `_look`. This writes the whole `_look`: anything else
+/// the import ever puts there must be merged with it.
 fn freeze(session: &mut Session, book: &Book, cut: &Cut, blocks: &[u64], report: &mut Report) {
     let mut ops = Vec::new();
     // Whether a sheet's frozen rows and columns reached a Grid.
