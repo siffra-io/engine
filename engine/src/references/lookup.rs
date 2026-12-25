@@ -105,13 +105,26 @@ impl Positional<'_> {
                 _ => false,
             }),
             Key::Literal(key) => match how {
-                Matching::Exact | Matching::Wildcard => match self.index(line) {
-                    // R171: the run's index of this column, when it has one.
-                    Some(index) => Ok(match index.find(key) {
+                // R171: from the index this call made, or the run's index of
+                // this column, when there is one.
+                Matching::Exact | Matching::Wildcard => match self
+                    .own
+                    .find(self, line, key)
+                    .or_else(|| self.index(line).map(|index| index.find(key)))
+                {
+                    Some(place) => Ok(match place {
                         Some((first, last)) => Found::At(if reverse { last } else { first } as usize),
                         None => Found::Missing,
                     }),
-                    None => self.first(line, reverse, &mut |value| equal(key, value)),
+                    None => {
+                        let mut read = 0;
+                        let found = self.first(line, reverse, &mut |value| {
+                            read += 1;
+                            equal(key, value)
+                        });
+                        self.own.count(line, read);
+                        found
+                    }
                 },
                 Matching::ExactOrSmaller | Matching::ExactOrLarger => {
                     self.nearest(line, reverse, key, how == Matching::ExactOrSmaller)

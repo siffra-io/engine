@@ -275,6 +275,8 @@ const NOT_COMMANDS: &[&str] = &[
     "Hashed",
     "Index",
     "Indexes",
+    "OwnIndex",
+    "OwnMade",
     // Typed conditional aggregate criteria and wildcard tokens.
     "Criterion",
     "DatabaseData",
@@ -497,7 +499,7 @@ const NOT_COMMANDS: &[&str] = &[
     "Mix",
     "Digest",
     "Changed",
-    "Made",
+    "OwnMade",
     "Applied",
     // "new #k" ids (R108)
     "NewId",
