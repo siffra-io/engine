@@ -114,8 +114,9 @@ impl Document {
         match operation {
             Operation::SetValue { at, value } => self.set_input(&at, Input::Value(value))?,
             Operation::SetFormula { at, text } => {
-                let formula = self.compile(&text, &at, functions)?;
-                self.set_input(&at, Input::Formula(formula))?;
+                let input = Input::Formula(self.compile(&text, &at, functions)?);
+                self.formula_fits(&at, &input)?;
+                self.set_input(&at, input)?;
             }
             Operation::SetProperty { at, slot } => {
                 key_last(&at)?;

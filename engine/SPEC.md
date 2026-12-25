@@ -162,6 +162,20 @@ described in [docs/](../docs).
   Property is open. When a block's `data` is an Object, a locked block takes
   no change in it or inside it. The engine treats no block kind differently:
   the app writes `_inputs` for its own kinds, and a plugin writes its own.
+- **R244.** An input field's default. Adds to R243. A block's hidden property
+  `_defaults` may hold an Object: its keys are names of the block's
+  Properties, and each may hold a formula, that Property's default. While the
+  block is locked, a Property that `_inputs` lists and that holds exactly its
+  default's formula takes a `set_value`, as if it held no formula; and
+  `set_formula` at a Property that `_inputs` lists, and that is there, is
+  allowed when the formula is exactly its default's. So a default can be
+  typed over, and brought back. Two formulas are the same when they read the
+  same places in the same way, however their texts are spelled. Every other
+  formula stays closed as R221 and R243 say, and so does `_defaults` itself.
+  An entry that holds no formula, a name `_inputs` doesn't list, and a
+  `_defaults` that isn't an Object open nothing. The engine brings no default
+  back by itself: an empty value stays empty until the formula is set. The
+  app writes `_defaults`, as it writes `_inputs`.
 - **R222.** A locked sheet (R221).
   Adds to R217. A sheet holds whether it is locked; a new sheet is not.
   `set_sheet_locked` takes the sheet and locked or not, is an operation
