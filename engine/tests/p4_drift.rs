@@ -499,7 +499,7 @@ const NOT_COMMANDS: &[&str] = &[
     "Mix",
     "Digest",
     "Changed",
-    "OwnMade",
+    "Made",
     "Applied",
     // "new #k" ids (R108)
     "NewId",
