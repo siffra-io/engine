@@ -98,6 +98,11 @@ pub fn excel_address(sheet: &str, row: u32, column: u32) -> String {
     format!("{sheet}!{}{}", refs::letters(column), row + 1)
 }
 
+/// The `_type` of a Grid in the app.
+const GRID_TYPE: &str = "grid-studio.grid";
+/// The operations that make one block.
+const BLOCK_OPS: usize = 5;
+
 fn layout(planned: &cut::Planned, sheet: &str, sizes: &sizes::Sizes) -> Value {
     let area = planned.area;
     let number = |n: f64| Value::Number(n);
@@ -487,7 +492,7 @@ pub fn import(
         .iter()
         .map(|s| sizes::Sizes::of(&s.parts))
         .collect();
-    let mut block_ops = Vec::with_capacity(cut.blocks.len() * 4);
+    let mut block_ops = Vec::with_capacity(cut.blocks.len() * BLOCK_OPS);
     for planned in &cut.blocks {
         let k = Block::New(block_ops.len());
         block_ops.push(Op::AddBlock);
@@ -500,13 +505,20 @@ pub fn import(
             block: k,
             layout: layout(planned, &sheet_key(planned.sheet), &sizes[planned.sheet]),
         });
+        // Which of the app's bodies draws the block: without it the app
+        // takes the block for a plugin's and shows no cells.
+        block_ops.push(Op::SetProperty {
+            block: k,
+            key: "_type".into(),
+            value: Value::Text(GRID_TYPE.into()),
+        });
     }
     let block_ids = match session.apply(&block_ops) {
         Ok(ids) => ids,
         Err(_) => {
             // Block by block, so one refused name doesn't stop the rest.
             let mut ids = Vec::new();
-            for (n, ops) in block_ops.chunks(4).enumerate() {
+            for (n, ops) in block_ops.chunks(BLOCK_OPS).enumerate() {
                 let local: Vec<Op> = ops.iter().map(|o| renumber(o, Block::New(0))).collect();
                 let id = match session.apply(&local) {
                     Ok(made) => made[0],
@@ -832,7 +844,7 @@ pub fn import(
 }
 
 /// The same operation with its block given as `block` (for a one-block
-/// transaction of the four that make a block).
+/// transaction of the [`BLOCK_OPS`] that make a block).
 fn renumber(op: &Op, block: Block) -> Op {
     match op {
         Op::RenameBlock { name, .. } => Op::RenameBlock {
@@ -843,6 +855,11 @@ fn renumber(op: &Op, block: Block) -> Op {
         Op::MoveBlock { layout, .. } => Op::MoveBlock {
             block,
             layout: layout.clone(),
+        },
+        Op::SetProperty { key, value, .. } => Op::SetProperty {
+            block,
+            key: key.clone(),
+            value: value.clone(),
         },
         other => other.clone(),
     }

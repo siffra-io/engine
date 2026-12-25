@@ -28,6 +28,8 @@ scoreboard is printed at the end:
   formula from its anchor cell, as Excel does; calamine 0.38 moves it from
   the top-left of the range, which is wrong when the anchor isn't there.
 - Cuts each sheet into blocks (step 3, below).
+- Every block says it is the app's Grid (`_type`, `grid-studio.grid`): a block
+  without a `_type` opens in the app as a plugin's, with no cells drawn.
 - Each Excel sheet becomes a sheet; the first one is the app's `main`. Each
   block's `_layout` places it where its cells sat, 112 by 32 px a cell, and
   shows at most 10 columns and 20 rows before it scrolls.

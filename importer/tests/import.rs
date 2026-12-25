@@ -166,6 +166,12 @@ fn frozen_panes_come_across() {
         .map(|(name, look)| (name.to_string(), look))
         .collect();
     assert_eq!(found, want, "{text}");
+    // Each block says it is a Grid, or the app draws it as a plugin's.
+    let types = dump
+        .lines()
+        .filter(|l| l.contains("_type: ") && l.contains("\"grid-studio.grid\""))
+        .count();
+    assert_eq!(types, 7, "{dump}");
     assert_eq!(report.looks.frozen, (2, 2), "{text}");
     assert_eq!(report.looks.left.total(), 1, "{text}");
     assert_eq!(
