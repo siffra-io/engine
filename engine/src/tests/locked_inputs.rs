@@ -9,15 +9,18 @@ use crate::*;
 
 /// A locked Form "Inputs": the input fields growth (1) and linked (=Sums!A1),
 /// a Property note (5) that isn't one, and settings in its `data`.
-struct Form {
-    page: Page,
-    form: BlockId,
-    sums: BlockId,
+pub(super) struct Form {
+    pub(super) page: Page,
+    pub(super) form: BlockId,
+    pub(super) sums: BlockId,
 }
 
 impl Form {
-    fn unlocked() -> Form {
-        let mut page = Page::new();
+    pub(super) fn unlocked() -> Form {
+        Form::on(Page::new())
+    }
+
+    pub(super) fn on(mut page: Page) -> Form {
         let form = page.grid("Inputs", &[]);
         let sums = page.grid("Sums", &[(0, 0, "5"), (1, 0, "=A1*2")]);
         let mut this = Form { page, form, sums };
@@ -54,7 +57,7 @@ impl Form {
         this
     }
 
-    fn at(&mut self, name: &str) -> Address {
+    pub(super) fn at(&mut self, name: &str) -> Address {
         let key = self.page.engine.document_mut().keys.intern(name);
         Address::block(self.form).then(Step::Key(key))
     }
@@ -64,7 +67,7 @@ impl Form {
         self.at("data").then(Step::Key(key))
     }
 
-    fn put(&mut self, name: &str, value: Value) {
+    pub(super) fn put(&mut self, name: &str, value: Value) {
         let at = self.at(name);
         self.page.apply(vec![Operation::SetProperty {
             at,
@@ -72,14 +75,14 @@ impl Form {
         }]);
     }
 
-    fn type_in(&mut self, name: &str, value: Value) -> Operation {
+    pub(super) fn type_in(&mut self, name: &str, value: Value) -> Operation {
         Operation::SetValue {
             at: self.at(name),
             value,
         }
     }
 
-    fn send(&mut self, operations: Vec<Operation>) -> Result<Changes, EngineError> {
+    pub(super) fn send(&mut self, operations: Vec<Operation>) -> Result<Changes, EngineError> {
         match self.page.send(Request::Apply(Transaction::new(operations))) {
             Reply::Apply(answer) => answer,
             other => panic!("{other:?}"),
@@ -87,7 +90,7 @@ impl Form {
     }
 
     /// The operations answer `block_locked` and the document is as it was.
-    fn closed(&mut self, operations: Vec<Operation>) {
+    pub(super) fn closed(&mut self, operations: Vec<Operation>) {
         let before = fingerprint(self.page.engine.document_mut());
         let what = format!("{operations:?}");
         match self.send(operations) {
@@ -97,12 +100,12 @@ impl Form {
         assert_eq!(fingerprint(self.page.engine.document_mut()), before);
     }
 
-    fn reads(&mut self, name: &str) -> Value {
+    pub(super) fn reads(&mut self, name: &str) -> Value {
         let at = self.at(name);
         self.page.engine.document().result(&at).unwrap().value
     }
 
-    fn access(&mut self, access: Access) {
+    pub(super) fn access(&mut self, access: Access) {
         assert!(matches!(
             self.page.send(Request::SetAccess(access)),
             Reply::SetAccess(Ok(()))
@@ -110,7 +113,7 @@ impl Form {
     }
 }
 
-fn names(names: &[&str]) -> Value {
+pub(super) fn names(names: &[&str]) -> Value {
     let slots: Vec<Slot> = names.iter().map(|name| Slot::new(Value::text(name))).collect();
     List::from_slots(slots).unwrap().into()
 }

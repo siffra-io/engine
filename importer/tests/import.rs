@@ -121,6 +121,71 @@ fn the_cut_names_splits_and_glues() {
 }
 
 #[test]
+fn frozen_panes_come_across() {
+    let bytes = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/frozen.xlsx"
+    ))
+    .expect("fixture");
+    let imported = grid_importer::import(&bytes, "frozen.xlsx", clock, None).expect("imports");
+    let report = imported.report;
+    let text = report.text();
+    let dump = siffra_engine::dump(&imported.grid).expect("dumps");
+    // Each block's name, and what its `_look` holds.
+    let mut found: Vec<(String, Vec<(&str, u32)>)> = Vec::new();
+    for line in dump.lines() {
+        if let Some((_, rest)) = line.split_once("_name: ") {
+            let name = rest.split('"').nth(1).expect("a name").to_string();
+            found.push((name, Vec::new()));
+        } else if let Some((_, rest)) = line.split_once("_look: ") {
+            for key in ["frozen_rows", "frozen_columns"] {
+                if let Some((_, after)) = rest.split_once(&format!("\"{key}\"")) {
+                    let (_, number) = after.split_once("Number(").expect("a number");
+                    let number: f64 = number.split(')').next().unwrap().parse().unwrap();
+                    found
+                        .last_mut()
+                        .expect("a block")
+                        .1
+                        .push((key, number as u32));
+                }
+            }
+        }
+    }
+    let want = [
+        ("Plan", vec![("frozen_rows", 1), ("frozen_columns", 2)]),
+        // Rows 1 to 4 of the sheet, and the Grid starts at row 3.
+        ("Scrolled", vec![("frozen_rows", 2)]),
+        ("Beside 1", vec![]),
+        ("Beside 2", vec![("frozen_columns", 1)]),
+        ("Below 1", vec![]),
+        ("Below 2", vec![]),
+        ("Split", vec![]),
+    ];
+    let want: Vec<_> = want
+        .into_iter()
+        .map(|(name, look)| (name.to_string(), look))
+        .collect();
+    assert_eq!(found, want, "{text}");
+    // Each block says it is a Grid, or the app draws it as a plugin's.
+    let types = dump
+        .lines()
+        .filter(|l| l.contains("_type: ") && l.contains("\"grid-studio.grid\""))
+        .count();
+    assert_eq!(types, 7, "{dump}");
+    assert_eq!(report.looks.frozen, (2, 2), "{text}");
+    assert_eq!(report.looks.left.total(), 1, "{text}");
+    assert_eq!(
+        report
+            .looks
+            .left
+            .count("frozen rows (no block goes on below them)"),
+        1,
+        "{text}"
+    );
+    assert_eq!(report.refused.total(), 0, "{text}");
+}
+
+#[test]
 fn exact_rewrites_give_excels_answers() {
     let bytes = std::fs::read(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -188,5 +253,34 @@ fn looks_sizes_validation_and_comments_come_across() {
         "\"Check the price\"",
     ] {
         assert!(dump.contains(word), "{word} in\n{dump}");
+    }
+}
+
+#[test]
+fn a_function_grid_leaves_out_shows_name_and_keeps_its_formula() {
+    let bytes = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/left_out.xlsx"
+    ))
+    .expect("fixture");
+    let imported = grid_importer::import(&bytes, "left_out.xlsx", clock, None).expect("imports");
+    let report = imported.report;
+    let text = report.text();
+    // R245: every formula comes across, and none looks like an answer.
+    assert_eq!((report.converted, report.same), (7, 0), "{text}");
+    assert_eq!(
+        report.differs.count("function Grid doesn't have"),
+        7,
+        "{text}"
+    );
+    assert_eq!(report.refused.total(), 0, "{text}");
+    let dump = siffra_engine::dump(&imported.grid).expect("dumps");
+    for name in [
+        "AVERAGEA", "MAXA", "MINA", "STDEVA", "STDEVPA", "VARA", "VARPA",
+    ] {
+        assert!(
+            dump.contains(&format!("{name}($A$1:$A$3)")),
+            "{name} in\n{dump}"
+        );
     }
 }

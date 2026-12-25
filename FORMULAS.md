@@ -741,8 +741,9 @@ with separate Grid expectations. This changes no operator or storage code.
 
 Grid excludes AVERAGEA, MAXA, MINA, STDEVA, STDEVPA, VARA and VARPA. Do not
 implement their Excel text/Boolean conversion behavior or add redundant
-strictly numeric aliases under those names. Registered placeholder shapes
-and historical Excel captures do not override this support decision.
+strictly numeric aliases under those names. They have no shape, so a call
+shows `#NAME?` (R245). Historical Excel captures do not override this support
+decision.
 
 The remaining 18 functions are AVERAGE, COUNT, COUNTA, COUNTBLANK, MAX, MIN,
 MEDIAN, LARGE, SMALL, AVEDEV, DEVSQ, GEOMEAN, HARMEAN, TRIMMEAN, STDEV.S,

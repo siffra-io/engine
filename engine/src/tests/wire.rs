@@ -1419,3 +1419,30 @@ fn a_named_value_names_its_block() {
     ));
     assert!(matches!(page.send(name("=Revenue!A1*2")), Reply::Apply(Ok(_))));
 }
+
+/// R111, R199: a slot inside a value travels without a style or a
+/// validation of its own, so no look can hold one, and a file's looks can be
+/// read before its validations.
+#[test]
+fn r111_a_look_holds_no_validation_of_its_own() {
+    let mut page = Page::new();
+    let mut rule = Object::new();
+    rule.set("criteria", Slot::new(Value::text("number"))).unwrap();
+    page.apply(vec![Operation::AddValidation { object: rule }]);
+    let mut fill = Object::new();
+    let slot = Slot {
+        validation: Some(ValidationId(1)),
+        ..Slot::new(Value::text("#FF0000"))
+    };
+    fill.set("color", slot).unwrap();
+    page.apply(vec![Operation::AddStyle {
+        look: LookParts {
+            fill: Some(fill),
+            ..LookParts::default()
+        },
+    }]);
+    let styles = page.engine.document().styles();
+    let fill = styles.look(StyleId(1)).unwrap().fill.unwrap();
+    let fill = styles.part(crate::styles::PartKind::Fill, fill).unwrap();
+    assert_eq!(fill.get("color").unwrap().validation, None);
+}

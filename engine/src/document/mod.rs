@@ -84,6 +84,8 @@ pub(crate) const RETURN: &str = "_return";
 pub(crate) const LOCKED: &str = "_locked";
 /// The hidden property that lists the block's input fields (R243).
 pub(crate) const INPUTS: &str = "_inputs";
+/// R244: the formulas an input field may be typed over and given back.
+pub(crate) const DEFAULTS: &str = "_defaults";
 
 /// A block is an Object (R11). It is the only Object whose `data` property can
 /// hold a Grid (R21), and it is the first level of nesting (R90). Properties
@@ -623,6 +625,18 @@ impl Document {
     /// validation the document doesn't have answers `missing_style` or
     /// `missing_validation`. A refused look adds nothing.
     pub(crate) fn add_style(&mut self, parts: LookParts) -> Result<StyleId, EngineError> {
+        self.check_look(&parts)?;
+        Ok(self.styles.add(parts))
+    }
+
+    /// `add_style` for a look a file holds: it takes the next id, whether or
+    /// not one like it is there (R199).
+    pub(crate) fn add_saved_style(&mut self, parts: LookParts) -> Result<StyleId, EngineError> {
+        self.check_look(&parts)?;
+        Ok(self.styles.add_saved(parts))
+    }
+
+    fn check_look(&self, parts: &LookParts) -> Result<(), EngineError> {
         // A look with no parts never gets an id: no style is no id (R60).
         if parts.is_empty() {
             return Err(EngineError::InvalidShape);
@@ -642,7 +656,7 @@ impl Document {
                 self.check_object_pointers(part)?;
             }
         }
-        Ok(self.styles.add(parts))
+        Ok(())
     }
 
     /// Adds a validation object to the shared table and answers its id (R65).

@@ -28,9 +28,15 @@ scoreboard is printed at the end:
   formula from its anchor cell, as Excel does; calamine 0.38 moves it from
   the top-left of the range, which is wrong when the anchor isn't there.
 - Cuts each sheet into blocks (step 3, below).
+- Every block says it is the app's Grid (`_type`, `grid-studio.grid`): a block
+  without a `_type` opens in the app as a plugin's, with no cells drawn.
 - Each Excel sheet becomes a sheet; the first one is the app's `main`. Each
   block's `_layout` places it where its cells sat, 112 by 32 px a cell, and
   shows at most 10 columns and 20 rows before it scrolls.
+- Keeps frozen rows and columns: a Grid that starts in the sheet's frozen
+  part and goes on past it gets its own share of them, as `frozen_rows` and
+  `frozen_columns` in the block's `_look` (`parts.rs`, `dress.rs`). A frozen
+  part no Grid crosses is listed in the report. xlsx only.
 - Builds through `apply` transactions. Values and formulas go in chunks; a
   refused chunk is split in halves until the refused operation stands alone,
   and that cell keeps its last value.
