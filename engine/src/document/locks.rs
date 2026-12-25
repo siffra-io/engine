@@ -1,14 +1,15 @@
 //! R221, R222: locks. A lock is a guard against slips, not security:
 //! it stops changes and never reading. A block is locked while its
 //! `_locked` property holds TRUE, and takes values only: in its cells and
-//! in the Properties its `_inputs` lists (R243). A sheet holds its own lock. Who is asking is a setting of the session
-//! (`Access`), as the time budget is.
+//! in the Properties its `_inputs` lists (R243), over their defaults too
+//! (R244). A sheet holds its own lock. Who is asking is a setting of the
+//! session (`Access`), as the time budget is.
 
 use std::collections::BTreeMap;
 
 use crate::address::{Address, Root, Step};
 use crate::copy::{Copied, DataKind};
-use crate::document::{BlockId, DATA, Document, INPUTS, LOCKED, SheetId};
+use crate::document::{BlockId, DATA, DEFAULTS, Document, INPUTS, LOCKED, SheetId};
 use crate::error::EngineError;
 use crate::field_formulas::FieldFormulaEntry;
 use crate::record::{Entry, Record};
@@ -117,7 +118,8 @@ impl Document {
     }
 
     /// R221: a value typed at `at`. A locked block takes it only in a cell
-    /// of its `data`, or an input field (R243), that holds no formula now.
+    /// of its `data`, or an input field (R243), that holds no formula now, or
+    /// in an input field that holds its default (R244).
     fn value_cell(&self, at: &Address) -> Result<(), EngineError> {
         let Root::Block(block) = at.root else {
             return Ok(());
@@ -130,7 +132,7 @@ impl Document {
         }
         if self.is_input(block, at) {
             return match self.peek(at) {
-                Some(slot) if !is_formula(&slot) => Ok(()),
+                Some(slot) if !is_formula(&slot) || self.is_default(block, at, &slot.input) => Ok(()),
                 _ => Err(EngineError::BlockLocked),
             };
         }
@@ -170,6 +172,51 @@ impl Document {
             .any(|listed| matches!(listed, Value::Literal(Literal::Text(listed)) if crate::case::same(listed, name)))
     }
 
+    /// The formula the block's `_defaults` holds for the Property at `at`
+    /// (R244).
+    fn default_of(&self, block: BlockId, at: &Address) -> Option<&Input> {
+        let [Step::Key(key)] = at.path[..] else {
+            return None;
+        };
+        let defaults = self.block(block)?.get(DEFAULTS)?;
+        let Some(Value::Object(defaults)) = defaults.value() else {
+            return None;
+        };
+        let slot = defaults.get(self.keys.key(key)?)?;
+        is_formula(slot).then_some(&slot.input)
+    }
+
+    /// R244: whether `input` is the formula `_defaults` holds for the
+    /// Property at `at`.
+    fn is_default(&self, block: BlockId, at: &Address, input: &Input) -> bool {
+        self.default_of(block, at)
+            .is_some_and(|default| crate::same::same_input(default, input))
+    }
+
+    /// R244: a formula set at `at`, once it is compiled. A locked block
+    /// takes only an input field's default.
+    pub(crate) fn formula_fits(&self, at: &Address, input: &Input) -> Result<(), EngineError> {
+        match at.root {
+            Root::Block(block) if !self.lock_key(at) && self.bound(block) && !self.is_default(block, at, input) => {
+                Err(EngineError::BlockLocked)
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// Whether `at` could take a formula, before the text is read: in a
+    /// locked block, only an input field that has a default (R244).
+    fn formula_cell(&self, at: &Address) -> Result<(), EngineError> {
+        match at.root {
+            Root::Block(block)
+                if self.is_input(block, at) && self.peek(at).is_some() && self.default_of(block, at).is_some() =>
+            {
+                Ok(())
+            }
+            _ => self.closed(at),
+        }
+    }
+
     /// R243: whether the block's `data` is an Object. It holds settings, a
     /// Form's or a Chart's, and no cells, so a lock closes all of it.
     fn holds_settings(&self, block: BlockId) -> bool {
@@ -201,8 +248,8 @@ impl Document {
     pub(crate) fn check_locks(&self, operation: &Operation) -> Result<(), EngineError> {
         match operation {
             Operation::SetValue { at, .. } => self.value_cell(at),
-            Operation::SetFormula { at, .. }
-            | Operation::SetProperty { at, .. }
+            Operation::SetFormula { at, .. } => self.formula_cell(at),
+            Operation::SetProperty { at, .. }
             | Operation::RemoveProperty { at }
             | Operation::RenameProperty { at, .. }
             | Operation::SetStyle { at, .. }

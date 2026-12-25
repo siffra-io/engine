@@ -84,6 +84,8 @@ pub(crate) const RETURN: &str = "_return";
 pub(crate) const LOCKED: &str = "_locked";
 /// The hidden property that lists the block's input fields (R243).
 pub(crate) const INPUTS: &str = "_inputs";
+/// R244: the formulas an input field may be typed over and given back.
+pub(crate) const DEFAULTS: &str = "_defaults";
 
 /// A block is an Object (R11). It is the only Object whose `data` property can
 /// hold a Grid (R21), and it is the first level of nesting (R90). Properties
