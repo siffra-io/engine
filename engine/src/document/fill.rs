@@ -101,7 +101,7 @@ impl Document {
     }
 
     /// How many lines a fill writes from its top left target cell, or
-    /// `out_of_range` for one that doesn't fit: past a Grid's edge, sideways
+    /// `out_of_range` for one that doesn't fit (R246): past a Grid's edge, sideways
     /// in a List, or past a Grid's last row in a Table or a List, which have
     /// no last row of their own. An Array takes what fits (R149).
     fn fill_count(

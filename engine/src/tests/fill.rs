@@ -430,7 +430,7 @@ fn holding(page: &mut Page, name: &str, value: Value) -> BlockId {
 /// damaged message can't use up the memory. Written out, 268 million rows are
 /// tens of gigabytes: without the check this test doesn't end.
 #[test]
-fn r204_a_fill_that_is_too_big_is_refused_before_it_starts() {
+fn r246_a_fill_that_is_too_big_is_refused_before_it_starts() {
     const HUGE: u32 = 1 << 28;
     let mut page = Page::new();
     let grid = column(&mut page, "Sheet", 0, &["1", "2"]);

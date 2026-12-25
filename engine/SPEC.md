@@ -952,6 +952,12 @@ described in [docs/](../docs).
   1. The engine works out no preview of a fill: the values exist once
   the fill is applied. A fill is one operation, so one transaction and
   one undo step (R100).
+- **R246.** A fill has a last row in every kind of block. Adds to R204. In
+  a Table or a List, which have no last row of their own, a fill down past
+  row 1,048,576, a Grid's last row, answers `out_of_range`. The size of a
+  fill is checked before anything is written, so one that is too big changes
+  nothing. An Array still takes what fits (R149). Pasting and inserting rows
+  have no such limit.
 - **R150.** Sorting a Table by a field that holds formulas. `sort_rows` orders a formula by its result as
   last calculated, in R73's order, and each formula moves with its row, as
   every cell does; references into the Table stay by position (R43). A
