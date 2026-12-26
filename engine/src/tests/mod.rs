@@ -104,6 +104,7 @@ mod locks;
 mod lookup_functions;
 mod lookup_index;
 mod lookups;
+mod many_keys;
 mod move_cells;
 mod move_fuzz;
 mod named_styles;

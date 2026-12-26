@@ -15,7 +15,7 @@ use crate::formula::RangePart;
 use crate::grid::Grid;
 use crate::kinds::ErrorKind;
 use crate::list::List;
-use crate::lookup_index::{Index, IndexKey};
+use crate::lookup_index::{Index, IndexKey, OwnIndex};
 use crate::ops;
 use crate::read::{Here, Place};
 use crate::read_ranges::range_fits;
@@ -41,6 +41,8 @@ pub struct Positional<'c> {
     /// Where a search asks for an index of a column it scanned (R171).
     wants: Option<&'c RefCell<Vec<IndexKey>>>,
     reads: Option<&'c crate::reference_reads::Reads>,
+    /// The index this call made for its own later keys.
+    pub(crate) own: OwnIndex,
 }
 
 enum Held<'c> {
@@ -124,6 +126,7 @@ impl<'a> Call<'_, 'a> {
                         columns: 1,
                         wants: None,
                         reads: eval.reads,
+                        own: OwnIndex::default(),
                     }));
                 }
             }
@@ -148,6 +151,7 @@ impl<'a> Call<'_, 'a> {
                     columns,
                     wants: None,
                     reads: None,
+                    own: OwnIndex::default(),
                 })
             }
         })
@@ -211,6 +215,7 @@ fn stored<'c>(
         columns,
         wants: None,
         reads: None,
+        own: OwnIndex::default(),
     }))
 }
 
@@ -247,6 +252,7 @@ impl<'c> Positional<'c> {
             columns: 1,
             wants: None,
             reads: None,
+            own: OwnIndex::default(),
         })
     }
 
@@ -386,6 +392,13 @@ impl Positional<'_> {
                 }
             }
         }
+    }
+
+    /// Whether reading a position is written down for this formula: it is
+    /// rerun when a position it read changes, so it reads no more than it
+    /// needs.
+    pub(crate) fn notes_reads(&self) -> bool {
+        self.reads.is_some()
     }
 
     /// The source slot before reading its value. None for computed values;

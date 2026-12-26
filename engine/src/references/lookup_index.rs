@@ -9,13 +9,18 @@
 //! formulas. A result written inside an indexed container drops its indexes,
 //! and every run starts and ends with none, so an edit, an insert, a delete or
 //! a sort never meets an old index.
+//!
+//! R247: one lookup given many keys can't wait for the run, so it makes an index of
+//! its own (`OwnIndex`), which ends with the call.
 
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 
 use crate::address::{Address, Step};
 use crate::case::fold;
 use crate::document::Document;
-use crate::positions::Positional;
+use crate::error::EngineError;
+use crate::positions::{Positional, Track};
 use crate::value::{Literal, Value};
 
 /// The smallest column worth an index: shorter ones are scanned.
@@ -81,6 +86,30 @@ pub(crate) struct Index {
 }
 
 impl Index {
+    fn of(positions: &Positional<'_>, line: Track, every: bool) -> Result<Index, EngineError> {
+        let mut index = Index::default();
+        positions.scan(line, false, &mut |at, value| {
+            let at = at as u32;
+            match value {
+                Value::Literal(literal) if every => {
+                    index.every.entry(Hashed::of(literal)).or_default().push(at);
+                }
+                Value::Literal(literal) => {
+                    index
+                        .places
+                        .entry(Hashed::of(literal))
+                        .and_modify(|place| place.1 = at)
+                        .or_insert((at, at));
+                }
+                _ => {
+                    index.first_other.get_or_insert(at);
+                }
+            }
+            std::ops::ControlFlow::Continue(())
+        })?;
+        Ok(index)
+    }
+
     pub(crate) fn find(&self, key: &Literal) -> Option<(u32, u32)> {
         self.places.get(&Hashed::of(key)).copied()
     }
@@ -93,6 +122,65 @@ impl Index {
     /// Every position of a value, in order.
     pub(crate) fn all(&self, key: &Literal) -> &[u32] {
         self.every.get(&Hashed::of(key)).map_or(&[], Vec::as_slice)
+    }
+}
+
+/// How many times over the exact searches of one call read a line before the
+/// call makes an index of it. Making one costs about as much as reading the
+/// line this often, so a call with few keys, or keys found early, never pays
+/// more than twice for its searches.
+const READS_FIRST: usize = 4;
+
+/// The index one call makes of the line it searches, for the rest of its
+/// keys.
+#[derive(Default)]
+pub(crate) struct OwnIndex {
+    /// The line searched, and the positions read in it so far.
+    line: Cell<Option<Track>>,
+    read: Cell<usize>,
+    index: RefCell<Option<OwnMade>>,
+}
+
+/// What came of making an index.
+enum OwnMade {
+    Index(Box<Index>),
+    /// The line can't be read whole: its searches go on one by one, as each
+    /// may stop before what can't be read.
+    Unreadable,
+}
+
+impl OwnIndex {
+    /// Counts the positions an exact search of a line read.
+    pub(crate) fn count(&self, line: Track, read: usize) {
+        if self.line.get() != Some(line) {
+            if self.line.get().is_some() {
+                return;
+            }
+            self.line.set(Some(line));
+        }
+        self.read.set(self.read.get().saturating_add(read));
+    }
+
+    /// The first and last position of `key` in the line, if any; or None when
+    /// there is no index to ask, as not enough was read to be worth one.
+    pub(crate) fn find(&self, positions: &Positional<'_>, line: Track, key: &Literal) -> Option<Option<(u32, u32)>> {
+        let length = positions.len(line);
+        if self.line.get() != Some(line)
+            || length < SMALLEST as usize
+            || self.read.get() / READS_FIRST < length
+            || positions.notes_reads()
+        {
+            return None;
+        }
+        let mut index = self.index.borrow_mut();
+        let made = index.get_or_insert_with(|| match Index::of(positions, line, false) {
+            Ok(index) => OwnMade::Index(Box::new(index)),
+            Err(_) => OwnMade::Unreadable,
+        });
+        match made {
+            OwnMade::Index(index) => Some(index.find(key)),
+            OwnMade::Unreadable => None,
+        }
     }
 }
 
@@ -177,28 +265,6 @@ impl Document {
 
     fn build_index(&self, key: &IndexKey) -> Option<Index> {
         let positions = Positional::column_of(self, key)?;
-        let mut index = Index::default();
-        positions
-            .scan(crate::positions::Track::Column(0), false, &mut |at, value| {
-                let at = at as u32;
-                match value {
-                    Value::Literal(literal) if key.every => {
-                        index.every.entry(Hashed::of(literal)).or_default().push(at);
-                    }
-                    Value::Literal(literal) => {
-                        index
-                            .places
-                            .entry(Hashed::of(literal))
-                            .and_modify(|place| place.1 = at)
-                            .or_insert((at, at));
-                    }
-                    _ => {
-                        index.first_other.get_or_insert(at);
-                    }
-                }
-                std::ops::ControlFlow::Continue(())
-            })
-            .ok()?;
-        Some(index)
+        Index::of(&positions, Track::Column(0), key.every).ok()
     }
 }
