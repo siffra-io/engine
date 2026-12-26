@@ -131,6 +131,9 @@ pub(crate) fn may_be_off_grid(tree: &Node, (row, column): (u32, u32)) -> bool {
 /// from the block (`data`, then the cell). A stored tree that lags can say
 /// yes for a reference that is on the grid (its cell has moved and its
 /// offset hasn't), so a yes is asked again of the formula as it reads now.
+/// A no needs no second look: a shift leaves lines with an end off the grid
+/// as they are, and what it does rewrite it puts on the grid, so a reference
+/// off the grid now still has its stored offset.
 pub(crate) fn kept_for_undo(grid: &Grid, at: &Address) -> bool {
     let [_, Step::Cell(row, column)] = at.path[..] else {
         return false;
