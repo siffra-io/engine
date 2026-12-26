@@ -434,6 +434,8 @@ impl Document {
         self.shift_formulas(block, axis, shift, Some(checked))?;
         let mut kept = Vec::new();
         let deleting = matches!(shift, LineShift::Delete { .. });
+        // Those with a reference off the grid, which the move may bring back.
+        let mut off_grid = Vec::new();
         for at in lost {
             // Without a graph every formula that moves is here, and nothing
             // says which read deleted lines: a delete keeps them all.
@@ -441,6 +443,9 @@ impl Document {
                 continue;
             }
             if let (Some(formula), [_, Step::Cell(row, column)]) = (self.formula_at(&at), &at.path[..]) {
+                if self.grid(block).is_ok_and(|grid| kept_for_undo(grid, &at)) {
+                    off_grid.push((*row, *column));
+                }
                 kept.push(((*row, *column), formula.detached()));
             }
         }
@@ -491,8 +496,7 @@ impl Document {
         match shifting {
             Some(shifting) => {
                 self.end_shift(axis, shift, shifting, rewritten);
-                let cells: Vec<(u32, u32)> = removed.formulas.iter().map(|(at, _)| *at).collect();
-                self.file_again(block, axis, shift, &cells);
+                self.file_again(block, axis, shift, &off_grid);
             }
             None => self.shift_calc(block, axis, shift),
         }

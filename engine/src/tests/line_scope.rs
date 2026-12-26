@@ -5,7 +5,7 @@
 use crate::address::Root;
 use crate::document::{BlockId, DATA};
 use crate::grid::Grid;
-use crate::lines::Axis;
+use crate::lines::{Axis, LineShift};
 use crate::slot::Slot;
 use crate::transaction::{Operation, Transaction};
 
@@ -201,4 +201,46 @@ fn r42_insert_time_by_grid_size_and_other_blocks() {
             );
         }
     }
+}
+
+/// A delete that cuts what a formula reads works that formula out again, and
+/// its readers only when its value changes: here the deleted column held
+/// zeros, so no sum changes and nothing below the sums is worked out.
+#[test]
+fn r42_a_delete_works_out_the_formulas_it_cuts_and_no_reader_of_an_unchanged_one() {
+    let mut s = Sheet::new();
+    for row in 1..=10 {
+        s.put(&format!("A{row}"), "0");
+        s.put(&format!("B{row}"), &row.to_string());
+        s.put(&format!("C{row}"), &format!("=TESTSUM(A{row}:B{row})"));
+        s.put(&format!("D{row}"), &format!("=C{row}*2"));
+        s.put(&format!("E{row}"), &format!("=TESTSUM(D$1:D{row})"));
+    }
+    s.recalc();
+    let first = LineShift::Delete { at: 0, count: 1 };
+    s.doc.shift_lines(s.sheet, Axis::Columns, first).unwrap();
+    let sums: Vec<String> = (1..=10).map(|row| format!("Sheet!B{row}")).collect();
+    assert_eq!(s.recalculated(), sums);
+}
+
+/// A formula that hasn't had its shifts yet is asked where it reads now, not
+/// where its stored tree says: a column inserted, the formulas brought up to
+/// date, and the column deleted again leave trees whose offsets are one
+/// too far left. The next insert works out nothing.
+#[test]
+fn r42_a_formula_that_lags_is_not_taken_for_one_off_the_grid() {
+    let mut s = Sheet::new();
+    for row in 1..=10 {
+        s.put(&format!("A{row}"), &row.to_string());
+        s.put(&format!("B{row}"), &format!("=TESTSUM(A$1:A{row})"));
+    }
+    s.recalc();
+    let insert = LineShift::Insert { at: 1, count: 1 };
+    let delete = LineShift::Delete { at: 1, count: 1 };
+    s.doc.shift_lines(s.sheet, Axis::Columns, insert).unwrap();
+    s.doc.settle_busy(true);
+    s.doc.shift_lines(s.sheet, Axis::Columns, delete).unwrap();
+    s.recalc();
+    s.doc.shift_lines(s.sheet, Axis::Columns, insert).unwrap();
+    assert_eq!(s.recalculated(), Vec::<String>::new());
 }

@@ -18,8 +18,12 @@ const wasi = new WASI({
 });
 const module = await WebAssembly.compile(readFileSync(file));
 const imports = wasi.getImportObject();
-// The engine's wasm entry asks the page for its clock (`entry.rs`).
-imports.env = { now: () => performance.now() };
+// The engine's wasm entry asks the page for its clock (`entry.rs`), and for
+// number formats, which no source here uses.
+const unused = () => {
+  throw new Error('no number formats in this runner');
+};
+imports.env = { now: () => performance.now(), format: unused, format_read: unused };
 let memory;
 imports.wasi_snapshot_preview1.fd_write = (fd, iovs, count, written) => {
   const view = new DataView(memory.buffer);
