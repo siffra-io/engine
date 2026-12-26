@@ -128,7 +128,12 @@ pub(crate) fn may_be_off_grid(tree: &Node, (row, column): (u32, u32)) -> bool {
 }
 
 /// `may_be_off_grid` for the formula in the cell of `grid` at `at`, a path
-/// from the block (`data`, then the cell).
+/// from the block (`data`, then the cell). A stored tree that lags can say
+/// yes for a reference that is on the grid (its cell has moved and its
+/// offset hasn't), so a yes is asked again of the formula as it reads now.
+/// A no needs no second look: a shift leaves lines with an end off the grid
+/// as they are, and what it does rewrite it puts on the grid, so a reference
+/// off the grid now still has its stored offset.
 pub(crate) fn kept_for_undo(grid: &Grid, at: &Address) -> bool {
     let [_, Step::Cell(row, column)] = at.path[..] else {
         return false;
@@ -137,7 +142,12 @@ pub(crate) fn kept_for_undo(grid: &Grid, at: &Address) -> bool {
         Some(Slot {
             input: Input::Formula(formula),
             ..
-        }) => may_be_off_grid(formula.tree(), (row, column)),
+        }) => {
+            may_be_off_grid(formula.tree(), (row, column))
+                && grid
+                    .caught_up(row, column, formula)
+                    .is_none_or(|now| may_be_off_grid(now.tree(), (row, column)))
+        }
         _ => false,
     }
 }
