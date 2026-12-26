@@ -8,7 +8,6 @@ use crate::formula::Formula;
 use crate::graph::{Dependent, Source};
 use crate::grid::Grid;
 use crate::lines::{Axis, LineShift};
-use crate::slot::{Input, Slot};
 
 /// Reading and settling, for the document.
 impl Document {
@@ -23,15 +22,17 @@ impl Document {
         }
     }
 
-    /// The stamp of the formula stored at `at`, when it is one.
-    pub(crate) fn stored_stamp(&self, at: &Address) -> Option<u32> {
-        match self.reach(at) {
-            Ok(crate::reach::Reached::Slot(Slot {
-                input: Input::Formula(formula),
-                ..
-            })) => Some(formula.stamp()),
-            _ => None,
+    /// The stamp of a formula in the cell at `at` that has every shift its
+    /// Grid has had; `None` when `at` isn't a cell of a block's Grid.
+    pub(crate) fn shifts_so_far(&self, at: &Address) -> Option<u32> {
+        let Root::Block(block) = at.root else { return None };
+        let [Step::Key(key), Step::Cell(..)] = at.path[..] else {
+            return None;
+        };
+        if Some(key) != self.keys.id(DATA) {
+            return None;
         }
+        Some(self.grid(block).ok()?.version())
     }
 
     /// The block Grid that `at` is a cell of, when it has shifts waiting.

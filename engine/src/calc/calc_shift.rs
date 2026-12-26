@@ -26,7 +26,7 @@ use crate::graph::{Dependent, Filing, Id, Rect, Source};
 use crate::limits::{GRID_COLUMNS, GRID_ROWS};
 use crate::lines::{Axis, LineShift, Shifted, SpanShifted};
 use crate::shared::Shared;
-use crate::value::Value;
+use crate::value::{Value, reasons};
 
 /// The lines at a change whose spills are looked at again: on both sides of
 /// an insert, or the deleted ones.
@@ -98,6 +98,8 @@ fn move_places(
 ) -> Result<Option<Value>, ()> {
     match value {
         Value::Empty | Value::Literal(_) => Ok(None),
+        // Its text names the cell the reference reads, as written.
+        Value::Error(error) if error.reason.as_ref().is_some_and(|r| &*r.code == reasons::NOT_A_SPILL) => Err(()),
         Value::Error(error) => {
             let origin = match &error.origin {
                 Some(at) => Some(moved(at).ok_or(())?),
@@ -347,8 +349,9 @@ impl Document {
         }
         for (index, formula) in rewritten {
             if let Some((id, at)) = s.candidates.get(index) {
-                // Stamped as its slot is, so the Grid's later shifts reach it.
-                let stamp = to(at).and_then(|at| self.stored_stamp(&at));
+                // It has every shift so far, whatever its slot still says (a
+                // replay writes the slot later), and later ones reach it.
+                let stamp = to(at).and_then(|at| self.shifts_so_far(&at));
                 let formula = match stamp {
                     Some(stamp) => formula.stamped(stamp),
                     None => formula,
@@ -376,6 +379,8 @@ impl Document {
                 self.calc.checks.insert(at, answer);
             }
         }
+        // Every flag leaves before one is put back: a flag's new place may be
+        // where another was.
         let flagged: Vec<Address> = self
             .calc
             .volatile
@@ -384,12 +389,10 @@ impl Document {
             .filter(|at| mv.address(at).is_some())
             .cloned()
             .collect();
-        for at in flagged {
-            self.calc.volatile.remove(&at);
-            if let Some(Some(at)) = mv.address(&at) {
-                self.calc.volatile.insert(at);
-            }
+        for at in &flagged {
+            self.calc.volatile.remove(at);
         }
+        self.calc.volatile.extend(flagged.iter().filter_map(&to));
         let flagged: Vec<Address> = self
             .calc
             .inspecting
@@ -398,12 +401,10 @@ impl Document {
             .filter(|at| mv.address(at).is_some())
             .cloned()
             .collect();
-        for at in flagged {
-            self.calc.inspecting.remove(&at);
-            if let Some(Some(at)) = mv.address(&at) {
-                self.calc.inspecting.insert(at);
-            }
+        for at in &flagged {
+            self.calc.inspecting.remove(at);
         }
+        self.calc.inspecting.extend(flagged.iter().filter_map(&to));
         let flagged: Vec<Address> = self
             .calc
             .dynamic
@@ -411,12 +412,10 @@ impl Document {
             .filter(|at| mv.address(at).is_some())
             .cloned()
             .collect();
-        for at in flagged {
-            self.calc.dynamic.remove(&at);
-            if let Some(Some(at)) = mv.address(&at) {
-                self.calc.dynamic.insert(at);
-            }
+        for at in &flagged {
+            self.calc.dynamic.remove(at);
         }
+        self.calc.dynamic.extend(flagged.iter().filter_map(&to));
         let unflagged = std::mem::take(&mut self.calc.unflagged);
         self.calc.unflagged = unflagged.iter().filter_map(&to).collect();
         let lost = self.shift_spills(&grid, mv);

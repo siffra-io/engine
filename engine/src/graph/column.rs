@@ -26,6 +26,16 @@ pub(crate) struct Column {
     dead: usize,
 }
 
+#[cfg(test)]
+impl Column {
+    /// The spans of readers filed alone.
+    pub(crate) fn plain_entries(&self) -> usize {
+        let kept = self.items.iter().enumerate().filter(|(i, _)| !self.is_gone(*i));
+        let spans = kept.map(|(_, span)| span).chain(&self.pending);
+        spans.filter(|span| span.entry & super::PLAIN != 0).count()
+    }
+}
+
 impl Column {
     pub(crate) fn len(&self) -> usize {
         self.items.len() + self.pending.len() - self.dead

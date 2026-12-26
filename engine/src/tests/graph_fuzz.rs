@@ -102,7 +102,7 @@ fn touches(filing: &Filing, probe: &Address) -> bool {
 }
 
 /// Every reader with what it reads, from scratch.
-fn readers(doc: &Document) -> Vec<(Dependent, Vec<Filing>)> {
+pub(super) fn readers(doc: &Document) -> Vec<(Dependent, Vec<Filing>)> {
     let (formulas, _) = doc.readers_inside(None);
     formulas
         .into_iter()

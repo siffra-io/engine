@@ -59,6 +59,21 @@ pub(crate) fn position(step: Step) -> Option<(Lane, u32, u32)> {
     }
 }
 
+#[cfg(test)]
+impl Level {
+    /// The entries of readers filed alone (not in a group), here and below.
+    pub(crate) fn plain_entries(&self) -> usize {
+        let plain = |entry: &u32| *entry & super::PLAIN != 0;
+        let lanes = self.lanes.values().map(|positions| {
+            let columns = positions.columns.values().map(Column::plain_entries).sum::<usize>();
+            columns + positions.wide.iter().filter(|(_, entry)| plain(entry)).count()
+        });
+        self.whole.iter().filter(|entry| plain(entry)).count()
+            + lanes.sum::<usize>()
+            + self.children.values().map(Level::plain_entries).sum::<usize>()
+    }
+}
+
 impl Positions {
     fn is_empty(&self) -> bool {
         self.columns.is_empty() && self.wide.is_empty()
