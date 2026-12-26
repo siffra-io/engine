@@ -168,6 +168,11 @@ impl Grid {
         self.lag.len()
     }
 
+    /// The stamp of a formula that has every shift.
+    pub(crate) fn version(&self) -> u32 {
+        self.lag.version()
+    }
+
     /// Whether reads have brought formulas through as many shifts as the
     /// Grid has cells: settling now costs no more than they did.
     pub(crate) fn busy(&self) -> bool {

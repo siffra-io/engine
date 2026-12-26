@@ -34,6 +34,8 @@ mod grouping;
 pub(crate) mod groups;
 mod lookup;
 mod section;
+#[cfg(test)]
+pub(crate) use section::WIDE;
 pub(crate) mod shift;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -255,6 +257,13 @@ impl Graph {
         self.sources[id as usize] = None;
         self.of[id as usize] = NONE;
         self.free.push(id);
+    }
+
+    /// The entries of readers filed alone: a random test counts them against
+    /// what the readers read.
+    #[cfg(test)]
+    pub(crate) fn plain_entries(&self) -> usize {
+        self.sections.values().map(section::Level::plain_entries).sum()
     }
 
     /// Every reader whose own slot is at or inside `at`.
