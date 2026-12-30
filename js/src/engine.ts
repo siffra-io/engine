@@ -12,6 +12,12 @@ interface Exports {
   engine_answer(engine: number, ptr: number, len: number, answerLen: number): number;
 }
 
+/**
+ * An address in linear memory as wasm gave it. Wasm hands an address over as a signed 32-bit number, so past 2 GB it
+ * arrives below zero, and memory goes to 4 GB. Every address from the engine is read through this.
+ */
+const address = (given: number): number => given >>> 0;
+
 /** One engine and its document. */
 export interface Engine {
   /** Answers one request's bytes with the answer's bytes. */
@@ -81,7 +87,7 @@ export function formatImports(
   let kept = new Uint8Array(0);
   const read = (at: number, length: number): string => {
     const buffer = memory()?.buffer;
-    return buffer && length > 0 ? decoder.decode(new Uint8Array(buffer, at, length)) : '';
+    return buffer && length > 0 ? decoder.decode(new Uint8Array(buffer, address(at), length)) : '';
   };
   return {
     format(codeAt, codeLength, kind, value, textAt, textLength, clock) {
@@ -99,7 +105,7 @@ export function formatImports(
     },
     format_read(into) {
       const buffer = memory()?.buffer;
-      if (buffer) new Uint8Array(buffer, into, kept.byteLength).set(kept);
+      if (buffer) new Uint8Array(buffer, address(into), kept.byteLength).set(kept);
     },
   };
 }
@@ -124,10 +130,10 @@ export async function instantiateEngine(source: BufferSource | WebAssembly.Modul
     answer(request) {
       if (engine === 0) throw new Error('This engine was freed.');
       const length = request.byteLength;
-      const at = x.alloc(length);
+      const at = address(x.alloc(length));
       new Uint8Array(x.memory.buffer, at, length).set(new Uint8Array(request));
-      const lengthAt = x.alloc(4);
-      const answerAt = x.engine_answer(engine, at, length, lengthAt);
+      const lengthAt = address(x.alloc(4));
+      const answerAt = address(x.engine_answer(engine, at, length, lengthAt));
       // Memory can grow during the call: read the buffer again.
       const size = new DataView(x.memory.buffer).getUint32(lengthAt, true);
       const answer = x.memory.buffer.slice(answerAt, answerAt + size);
