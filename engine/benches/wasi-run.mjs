@@ -25,7 +25,10 @@ const unused = () => {
 };
 imports.env = { now: () => performance.now(), format: unused, format_read: unused };
 let memory;
-imports.wasi_snapshot_preview1.fd_write = (fd, iovs, count, written) => {
+imports.wasi_snapshot_preview1.fd_write = (fd, signedIovs, count, signedWritten) => {
+  // Wasm hands addresses over signed: past 2 GB they arrive below zero.
+  const iovs = signedIovs >>> 0;
+  const written = signedWritten >>> 0;
   const view = new DataView(memory.buffer);
   let total = 0;
   for (let i = 0; i < count; i++) {
